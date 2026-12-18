@@ -187,13 +187,7 @@ export function Sidebar({
       <div className="account">
         <DropdownMenu.Root>
           <DropdownMenu.Trigger asChild>
-            <button
-              type="button"
-              className="account__button"
-              aria-label={`${user?.username ?? "Signed out"} ${
-                user?.role === "admin" ? "Administrator" : "Member"
-              }, account menu`}
-            >
+            <button type="button" className="account__button">
               <span className="avatar" aria-hidden="true">
                 {initials(user?.username ?? "?")}
               </span>
