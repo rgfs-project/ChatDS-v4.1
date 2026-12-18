@@ -7,6 +7,8 @@ import remarkMath from "remark-math";
 import { Check, Copy } from "lucide-react";
 import { useState } from "react";
 import { isValidElement, type ReactNode } from "react";
+import { isPreviewLanguage, parseBlocks } from "@shared/blocks";
+import { BlocksView, PreviewCard } from "~/components/Blocks";
 
 interface CodeElementProps {
   className?: string;
@@ -43,6 +45,30 @@ function CodeBlock({ children }: { children?: ReactNode }) {
       setCopied(false);
     }
   };
+
+  if (language === "chatui") {
+    const result = parseBlocks(source);
+    if (result.ok) return <BlocksView blocks={result.blocks} />;
+    return (
+      <div>
+        <div className="code-block">
+          <div className="code-block__head">
+            <span className="code-block__lang">chatui</span>
+          </div>
+          <pre>
+            <code>{source}</code>
+          </pre>
+        </div>
+        <p className="block-error">
+          This block could not be rendered ({result.reason}), so the source is shown instead.
+        </p>
+      </div>
+    );
+  }
+
+  if (isPreviewLanguage(language)) {
+    return <PreviewCard markup={source} language={language} />;
+  }
 
   return (
     <div className="code-block">
