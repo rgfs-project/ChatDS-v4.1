@@ -206,6 +206,12 @@ export class ChatStore {
     });
   }
 
+  async importFile(userId: string, chatId: string, file: ChatFile): Promise<void> {
+    await locks.withLock(this.chatLock(userId, chatId), async () => {
+      await writeFileAtomic(this.paths.chatFile(userId, chatId), serializeChatFile(file));
+    });
+  }
+
   async appendMessage(
     userId: string,
     chatId: string,

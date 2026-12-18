@@ -90,13 +90,13 @@ export function parseBody<T>(
   return result.data;
 }
 
-export async function readJsonBody(request: Request): Promise<unknown> {
+export async function readJsonBody(request: Request, maxBytes = 1024 * 1024): Promise<unknown> {
   const contentType = request.headers.get("content-type") ?? "";
   if (!contentType.includes("application/json")) {
     throw new ApiError("VALIDATION", "Expected a JSON request body");
   }
   const text = await request.text();
-  if (text.length > 1024 * 1024) {
+  if (text.length > maxBytes) {
     throw new ApiError("PAYLOAD_TOO_LARGE", "The request body is too large");
   }
   try {

@@ -10,6 +10,7 @@ import { createChatRoutes } from "@server/api/chats";
 import { createGenerationRoutes } from "@server/api/generations";
 import { createMiscRoutes } from "@server/api/misc";
 import { createAdminRoutes } from "@server/api/admin";
+import { createPortabilityRoutes } from "@server/api/portability";
 
 export interface ApiDispatcher {
   handle(request: Request, ip: string): Promise<Response>;
@@ -36,6 +37,7 @@ export function createApiDispatcher(ctx: AppContext): ApiDispatcher {
     ...createGenerationRoutes(ctx),
     ...createMiscRoutes(ctx),
     ...createAdminRoutes(ctx),
+    ...createPortabilityRoutes(ctx),
   ];
 
   return {

@@ -8,6 +8,7 @@ import {
   type StoredAppearance,
 } from "~/lib/appearance";
 import type { ShellData } from "~/lib/types";
+import { DataPanel } from "~/components/DataPanel";
 import { changePasswordAction } from "~/lib/auth.server";
 
 export async function action({ request }: Route.ActionArgs) {
@@ -137,6 +138,17 @@ export default function Settings({ actionData }: Route.ComponentProps) {
               </button>
             </div>
           </div>
+        </div>
+      </section>
+
+      <section className="panel" aria-labelledby="data-title">
+        <div className="panel__head">
+          <h2 className="panel__title" id="data-title">
+            Data
+          </h2>
+        </div>
+        <div className="panel__body">
+          <DataPanel />
         </div>
       </section>
 
