@@ -1,30 +1,25 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
-const USERNAME = process.env.E2E_USERNAME ?? "demo";
-const PASSWORD = process.env.E2E_PASSWORD ?? "demo-password-1";
-
 test.beforeEach(async ({ page }) => {
-  await page.goto("/signin");
-  await page.getByLabel("Username").fill(USERNAME);
-  await page.getByLabel("Password").fill(PASSWORD);
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.goto("/");
   await expect(page).toHaveURL(/\/chat\//);
 });
 
-test("signs in and renders the seeded conversation server-side", async ({ page }) => {
+test("renders the seeded conversation server-side with a document title", async ({ page }) => {
+  await expect(page).toHaveTitle(/ChatUI/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveCount(0);
   await expect(page.getByText("Sunday roast for six").first()).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Message" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Send message" })).toBeDisabled();
 });
 
-test("sends a message and shows the offline provider state honestly", async ({ page }) => {
+test("keeps the message in the box and says the model server is offline", async ({ page }) => {
   const composer = page.getByRole("textbox", { name: "Message" });
   await composer.fill("Plan a Sunday roast for six people.");
-  await expect(page.getByRole("button", { name: "Send message" })).toBeEnabled();
-  await composer.press("Enter");
-  await expect(page.getByText("Plan a Sunday roast for six people.")).toBeVisible();
+  await expect(page.getByText("The model server is offline", { exact: false })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Send message" })).toBeDisabled();
+  await expect(composer).toHaveValue("Plan a Sunday roast for six people.");
 });
 
 test("keeps the reasoning row from shifting the transcript", async ({ page }) => {

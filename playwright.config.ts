@@ -13,8 +13,17 @@ export default defineConfig({
     screenshot: "only-on-failure",
   },
   projects: [
-    { name: "desktop", use: { ...devices["Desktop Chrome"] } },
-    { name: "phone", use: { ...devices["Pixel 7"] } },
+    { name: "setup", testMatch: /auth\.setup\.ts/ },
+    {
+      name: "desktop",
+      use: { ...devices["Desktop Chrome"], storageState: "tests/e2e/.auth/state.json" },
+      dependencies: ["setup"],
+    },
+    {
+      name: "phone",
+      use: { ...devices["Pixel 7"], storageState: "tests/e2e/.auth/state.json" },
+      dependencies: ["setup"],
+    },
   ],
   webServer: process.env.E2E_BASE_URL
     ? undefined

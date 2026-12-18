@@ -361,6 +361,8 @@ export function Composer({
               <input
                 ref={fileInputRef}
                 type="file"
+                aria-label="Choose files to attach"
+                tabIndex={-1}
                 className="visually-hidden"
                 accept="image/png,image/jpeg,image/gif,image/webp,text/plain,text/markdown,text/csv,application/json,audio/mpeg,audio/ogg"
                 multiple

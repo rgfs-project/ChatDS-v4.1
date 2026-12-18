@@ -7,9 +7,15 @@ import {
   isRouteErrorResponse,
   useRouteError,
   type LinksFunction,
+  type MetaFunction,
 } from "react-router";
 import stylesheet from "~/styles/index.css?url";
 import { THEME_SCRIPT } from "~/lib/appearance";
+
+export const meta: MetaFunction = () => [
+  { title: "ChatUI" },
+  { name: "description", content: "A self-hosted chat for models on your own hardware." },
+];
 
 export const links: LinksFunction = () => [
   { rel: "stylesheet", href: stylesheet },
