@@ -1,36 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiClientError } from "~/lib/api";
+import { EMPTY_STREAM, reduceStream, type StreamState } from "~/lib/streamReducer";
 
-export type StreamStatus = "idle" | "running" | "done" | "error";
-
-export interface StreamState {
-  status: StreamStatus;
-  text: string;
-  reasoning: string;
-  generationId: string | null;
-  messageId: string | null;
-  elapsedSeconds: number;
-  errorMessage: string | null;
-  errorCode: string | null;
-}
-
-const EMPTY: StreamState = {
-  status: "idle",
-  text: "",
-  reasoning: "",
-  generationId: null,
-  messageId: null,
-  elapsedSeconds: 0,
-  errorMessage: null,
-  errorCode: null,
-};
+export type { StreamState, StreamStatus } from "~/lib/streamReducer";
 
 interface UseStreamOptions {
   onSettled?: () => void;
 }
 
 export function useGenerationStream(chatId: string, options: UseStreamOptions = {}) {
-  const [state, setState] = useState<StreamState>(EMPTY);
+  const [state, setState] = useState<StreamState>(EMPTY_STREAM);
   const sourceRef = useRef<EventSource | null>(null);
   const startedAtRef = useRef<number | null>(null);
   const settledRef = useRef(options.onSettled);
@@ -47,11 +26,8 @@ export function useGenerationStream(chatId: string, options: UseStreamOptions = 
     if (state.status !== "running") return;
     const timer = setInterval(() => {
       if (startedAtRef.current === null) return;
-      setState((previous) =>
-        previous.status === "running"
-          ? { ...previous, elapsedSeconds: (Date.now() - startedAtRef.current!) / 1000 }
-          : previous,
-      );
+      const elapsedSeconds = (Date.now() - startedAtRef.current) / 1000;
+      setState((previous) => reduceStream(previous, { type: "tick", elapsedSeconds }));
     }, 500);
     return () => clearInterval(timer);
   }, [state.status]);
@@ -60,59 +36,79 @@ export function useGenerationStream(chatId: string, options: UseStreamOptions = 
     (generationId: string, lastEventId?: number) => {
       close();
       startedAtRef.current = Date.now();
-      setState({
-        ...EMPTY,
-        status: "running",
-        generationId,
-      });
+      setState((previous) => reduceStream(previous, { type: "attach", generationId }));
       const query = lastEventId !== undefined ? `?lastEventId=${lastEventId}` : "";
       const source = new EventSource(`/api/generations/${generationId}/stream${query}`);
       sourceRef.current = source;
 
+      const read = (event: Event): Record<string, unknown> => {
+        try {
+          return JSON.parse((event as MessageEvent<string>).data) as Record<string, unknown>;
+        } catch {
+          return {};
+        }
+      };
+
       source.addEventListener("delta", (event) => {
-        const data = JSON.parse((event as MessageEvent<string>).data) as { text: string };
-        setState((previous) => ({ ...previous, text: previous.text + data.text }));
+        const text = typeof read(event).text === "string" ? String(read(event).text) : "";
+        setState((previous) => reduceStream(previous, { type: "delta", generationId, text }));
       });
       source.addEventListener("reasoning", (event) => {
-        const data = JSON.parse((event as MessageEvent<string>).data) as { text: string };
-        setState((previous) => ({ ...previous, reasoning: previous.reasoning + data.text }));
+        const text = typeof read(event).text === "string" ? String(read(event).text) : "";
+        setState((previous) => reduceStream(previous, { type: "reasoning", generationId, text }));
+      });
+      source.addEventListener("tool", (event) => {
+        const data = read(event);
+        const callId = typeof data.callId === "string" ? data.callId : "";
+        if (callId.length === 0) return;
+        const status = data.status === "done" || data.status === "error" ? data.status : "running";
+        setState((previous) =>
+          reduceStream(previous, {
+            type: "tool",
+            generationId,
+            tool: {
+              callId,
+              name: typeof data.name === "string" ? data.name : "tool",
+              status,
+              summary: typeof data.summary === "string" ? data.summary : "",
+              ...(typeof data.artifactId === "string" ? { artifactId: data.artifactId } : {}),
+              ...(typeof data.suggestion === "string" ? { suggestion: data.suggestion } : {}),
+            },
+          }),
+        );
       });
       source.addEventListener("done", (event) => {
-        const data = JSON.parse((event as MessageEvent<string>).data) as {
-          status: string;
-          messageId: string;
-        };
+        const data = read(event);
         close();
-        setState((previous) => ({
-          ...previous,
-          status: data.status === "failed" || data.status === "timed_out" ? "error" : "done",
-          messageId: data.messageId,
-          errorMessage:
-            data.status === "failed"
-              ? "The model did not finish this reply. Regenerate to try again."
-              : data.status === "timed_out"
-                ? "The model server stopped responding."
-                : previous.errorMessage,
-        }));
+        setState((previous) =>
+          reduceStream(previous, {
+            type: "done",
+            generationId,
+            status: typeof data.status === "string" ? data.status : "complete",
+            messageId: typeof data.messageId === "string" ? data.messageId : null,
+          }),
+        );
         settledRef.current?.();
       });
       source.addEventListener("error", (event) => {
         const payload = (event as MessageEvent<string>).data;
-        if (typeof payload === "string" && payload.length > 0) {
-          const data = JSON.parse(payload) as { code: string; message: string };
-          close();
-          setState((previous) => ({
-            ...previous,
-            status: "error",
-            errorCode: data.code,
-            errorMessage: data.message,
-          }));
-          settledRef.current?.();
-        }
+        if (typeof payload !== "string" || payload.length === 0) return;
+        const data = read(event);
+        close();
+        setState((previous) =>
+          reduceStream(previous, {
+            type: "error",
+            generationId,
+            code: typeof data.code === "string" ? data.code : "PROVIDER_ERROR",
+            message:
+              typeof data.message === "string" ? data.message : "The reply could not be generated",
+          }),
+        );
+        settledRef.current?.();
       });
       source.addEventListener("resync", () => {
         close();
-        setState((previous) => ({ ...previous, status: "done" }));
+        setState((previous) => reduceStream(previous, { type: "resync", generationId }));
         settledRef.current?.();
       });
     },
@@ -182,10 +178,7 @@ export function useGenerationStream(chatId: string, options: UseStreamOptions = 
     const generationId = state.generationId;
     if (!generationId) return;
     try {
-      await api(`/api/generations/${generationId}/stop`, {
-        method: "POST",
-        body: {},
-      });
+      await api(`/api/generations/${generationId}/stop`, { method: "POST", body: {} });
     } catch {
       return;
     }
@@ -194,7 +187,7 @@ export function useGenerationStream(chatId: string, options: UseStreamOptions = 
   const reset = useCallback(() => {
     close();
     startedAtRef.current = null;
-    setState(EMPTY);
+    setState((previous) => reduceStream(previous, { type: "reset" }));
   }, [close]);
 
   return { state, attach, send, regenerate, stop, reset };
