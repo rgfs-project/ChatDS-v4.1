@@ -1,0 +1,12 @@
+node_modules/
+build/
+.cache/
+.react-router/
+data/
+.env
+*.local
+test-results/
+playwright-report/
+coverage/
+*.log
+.DS_Store
