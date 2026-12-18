@@ -20,7 +20,7 @@ export default defineConfig({
     ? undefined
     : {
         command:
-          "DATA_DIR=./.e2e-data PORT=3100 HOST=127.0.0.1 COOKIE_SECURE=never NODE_ENV=production node build/server-main.js",
+          "DATA_DIR=./.e2e-data npm run seed && DATA_DIR=./.e2e-data PORT=3100 HOST=127.0.0.1 COOKIE_SECURE=never NODE_ENV=production node build/server-main.js",
         url: "http://127.0.0.1:3100/api/health",
         reuseExistingServer: false,
         timeout: 60_000,

@@ -64,14 +64,14 @@ async function main(): Promise<void> {
   });
 
   app.use(async (req, res, next) => {
-    if (req.method !== "GET" && req.method !== "HEAD") {
-      next();
-      return;
-    }
     res.setHeader("cache-control", "no-store");
     const webRequest = toWebRequest(req, clientIpOf(req));
-    const response = await ssrHandler(webRequest);
-    await sendWebResponse(response, res);
+    try {
+      const response = await ssrHandler(webRequest);
+      await sendWebResponse(response, res);
+    } catch (error) {
+      next(error);
+    }
   });
 
   app.use((_req, res) => {
