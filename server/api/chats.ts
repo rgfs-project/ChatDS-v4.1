@@ -15,6 +15,16 @@ export interface MessageDto {
   reasoning: { text: string; durationSeconds: number | null } | null;
 }
 
+export interface ArtifactDto {
+  id: string;
+  chatId: string;
+  messageId: string;
+  filename: string;
+  size: number;
+  mediaType: string;
+  createdAt: string;
+}
+
 export interface ChatDto {
   id: string;
   title: string;
@@ -25,6 +35,7 @@ export interface ChatDto {
   modelResource: string | null;
   temporary: boolean;
   messages: MessageDto[];
+  artifacts: ArtifactDto[];
   activeGenerationId: string | null;
   malformed: boolean;
 }
@@ -90,6 +101,7 @@ export function toChatDto(
   file: ChatFile,
   meta: { pinned: boolean; projectId: string | null; modelId: string | null; temporary: boolean },
   activeGenerationId: string | null,
+  artifacts: ArtifactDto[] = [],
 ): ChatDto {
   return {
     id: chatId,
@@ -103,6 +115,7 @@ export function toChatDto(
     messages: file.messages
       .filter((message) => message.type !== "system")
       .map((message) => toMessageDto(message, file)),
+    artifacts,
     activeGenerationId,
     malformed: false,
   };
@@ -115,8 +128,25 @@ export function createChatRoutes(ctx: AppContext): RouteDef[] {
   };
 
   const buildChat = async (_state: ApiState, userId: string, chatId: string) => {
-    const loaded = await ctx.chats.load(userId, chatId);
-    return toChatDto(chatId, loaded.file, loaded.meta, ctx.generations.activeFor(userId, chatId));
+    const [loaded, artifacts] = await Promise.all([
+      ctx.chats.load(userId, chatId),
+      ctx.artifacts.listForChat(userId, chatId).catch(() => []),
+    ]);
+    return toChatDto(
+      chatId,
+      loaded.file,
+      loaded.meta,
+      ctx.generations.activeFor(userId, chatId),
+      artifacts.map((artifact) => ({
+        id: artifact.id,
+        chatId: artifact.chatId,
+        messageId: artifact.messageId,
+        filename: artifact.filename,
+        size: artifact.size,
+        mediaType: artifact.mediaType,
+        createdAt: artifact.createdAt,
+      })),
+    );
   };
 
   return [
@@ -209,6 +239,45 @@ export function createChatRoutes(ctx: AppContext): RouteDef[] {
         await ctx.chats.load(user.id, chatId);
         await ctx.chats.deleteChat(user.id, chatId);
         return jsonResponse({ ok: true });
+      },
+    },
+    {
+      method: "GET",
+      path: "/api/artifacts",
+      auth: "user",
+      handler: async (state) => {
+        const user = requireUser(state);
+        const artifacts = await ctx.artifacts.listForUser(user.id);
+        return jsonResponse({
+          artifacts: artifacts.map((artifact) => ({
+            id: artifact.id,
+            chatId: artifact.chatId,
+            messageId: artifact.messageId,
+            filename: artifact.filename,
+            size: artifact.size,
+            mediaType: artifact.mediaType,
+            createdAt: artifact.createdAt,
+          })),
+        });
+      },
+    },
+    {
+      method: "GET",
+      path: "/api/artifacts/:artifactId/raw",
+      auth: "user",
+      handler: async (state) => {
+        const user = requireUser(state);
+        const artifactId = state.params.artifactId ?? "";
+        const { meta, content } = await ctx.artifacts.read(user.id, artifactId);
+        const filename = meta.filename.replace(/"/g, "").replace(/[\\\r\n]/g, "");
+        return new Response(content, {
+          headers: {
+            "content-type": "text/plain; charset=utf-8",
+            "content-disposition": `inline; filename="${filename}"`,
+            "x-content-type-options": "nosniff",
+            "content-security-policy": "default-src 'none'; sandbox",
+          },
+        });
       },
     },
     {

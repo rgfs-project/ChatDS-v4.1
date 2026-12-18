@@ -4,7 +4,10 @@ import type { ChatDto } from "~/lib/dto";
 
 export async function loadChatDto(userId: string, chatId: string): Promise<ChatDto> {
   const ctx = await getLoadedContext();
-  const loaded = await ctx.chats.load(userId, chatId);
+  const [loaded, artifacts] = await Promise.all([
+    ctx.chats.load(userId, chatId),
+    ctx.artifacts.listForChat(userId, chatId).catch(() => []),
+  ]);
   return {
     id: chatId,
     title: loaded.file.title,
@@ -42,6 +45,15 @@ export async function loadChatDto(userId: string, chatId: string): Promise<ChatD
           reasoning: null,
         };
       }),
+    artifacts: artifacts.map((artifact) => ({
+      id: artifact.id,
+      chatId: artifact.chatId,
+      messageId: artifact.messageId,
+      filename: artifact.filename,
+      size: artifact.size,
+      mediaType: artifact.mediaType,
+      createdAt: artifact.createdAt,
+    })),
     activeGenerationId: ctx.generations.activeFor(userId, chatId),
     malformed: false,
   };

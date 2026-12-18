@@ -5,6 +5,7 @@ import { DataPaths } from "@server/paths";
 import { KeyedLock } from "@server/locks";
 import { createLimiters, type Limiters } from "@server/auth/rateLimit";
 import { SessionStore } from "@server/auth/sessions";
+import { ArtifactStore } from "@server/storage/artifacts";
 import { AttachmentStore } from "@server/storage/attachments";
 import { AuditLog } from "@server/storage/audit";
 import { ChatStore } from "@server/storage/chats";
@@ -34,6 +35,7 @@ export class AppContext {
   readonly audit: AuditLog;
   readonly memories: MemoryStore;
   readonly attachments: AttachmentStore;
+  readonly artifacts: ArtifactStore;
   readonly policy: SsrfPolicy;
   readonly registryLock = new KeyedLock();
 
@@ -67,6 +69,7 @@ export class AppContext {
       config.maxUploadBytes,
       config.userQuotaBytes,
     );
+    this.artifacts = new ArtifactStore(this.paths);
     this.generations = GenerationManager.withDefaults({
       paths: this.paths,
       logger: this.logger,
@@ -74,6 +77,7 @@ export class AppContext {
       catalog: this.catalog,
       settings: this.settings,
       policy: this.policy,
+      artifacts: this.artifacts,
       memories: (userId: string) => this.memories.texts(userId),
     });
   }

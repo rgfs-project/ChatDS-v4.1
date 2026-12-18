@@ -205,6 +205,7 @@ export default function ChatPage({ loaderData }: Route.ComponentProps) {
     <>
       <Thread
         messages={chat.messages}
+        artifacts={chat.artifacts}
         stream={stream.state}
         pendingUserText={pendingText}
         onRegenerate={(messageId) => void regenerate(messageId)}

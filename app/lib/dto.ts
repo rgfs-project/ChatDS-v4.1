@@ -1,4 +1,5 @@
 export type {
+  ArtifactDto,
   AttachmentDto,
   ChatDto,
   ChatSummaryDto,

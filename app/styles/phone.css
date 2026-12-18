@@ -117,3 +117,11 @@
     opacity: 1;
   }
 }
+
+.tool-chip__button {
+  min-height: var(--touch-target);
+}
+
+.tool-chip__suggestion .turn__action {
+  min-height: var(--touch-target);
+}

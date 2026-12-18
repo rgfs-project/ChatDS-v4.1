@@ -13,9 +13,14 @@ import type { SsrfPolicy } from "@server/providers/ssrf";
 import {
   streamChatCompletion,
   type ProviderMessage,
+  type ProviderToolCallPayload,
   type StreamHandlers,
   type StreamOptions,
+  type ToolCallRequest,
 } from "@server/providers/client";
+import { TOOL_DEFINITIONS } from "@shared/tools";
+import type { ArtifactStore } from "@server/storage/artifacts";
+import { executeTool, type ToolContext, type ToolOutcome } from "@server/tools";
 import { listFilesWithExtension, readJson, writeJson } from "@server/storage/fsutil";
 
 export type GenerationStatus =
@@ -23,7 +28,7 @@ export type GenerationStatus =
 
 export interface GenerationEvent {
   seq: number;
-  type: "status" | "delta" | "reasoning" | "done" | "error" | "resync";
+  type: "status" | "delta" | "reasoning" | "done" | "error" | "resync" | "tool";
   data: Record<string, unknown>;
 }
 
@@ -60,6 +65,7 @@ const snapshotSchema = z.strictObject({
 });
 
 const MAX_BUFFERED_EVENTS = 8000;
+const MAX_TOOL_ROUNDS = 4;
 
 export interface StartGenerationInput {
   userId: string;
@@ -88,7 +94,9 @@ export interface GenerationManagerDeps {
   streamChat: (
     options: StreamOptions,
     handlers: StreamHandlers,
-  ) => Promise<{ finishReason: string }>;
+  ) => Promise<{ finishReason: string; toolCalls: ToolCallRequest[] }>;
+  runTool?: (name: string, arguments_: string, context: ToolContext) => Promise<ToolOutcome>;
+  artifacts: ArtifactStore;
   policy: SsrfPolicy;
   memories: (userId: string) => Promise<string[]>;
 }
@@ -107,8 +115,14 @@ export class GenerationManager {
 
   constructor(private readonly deps: GenerationManagerDeps) {}
 
-  static withDefaults(deps: Omit<GenerationManagerDeps, "streamChat">): GenerationManager {
-    return new GenerationManager({ ...deps, streamChat: streamChatCompletion });
+  static withDefaults(
+    deps: Omit<GenerationManagerDeps, "streamChat" | "runTool">,
+  ): GenerationManager {
+    return new GenerationManager({
+      ...deps,
+      streamChat: streamChatCompletion,
+      runTool: executeTool,
+    });
   }
 
   private chatKey(userId: string, chatId: string): string {
@@ -222,32 +236,72 @@ export class GenerationManager {
       );
       this.emit(generation, "status", { status: "running", generationId: generation.id });
 
-      await this.deps.streamChat(
-        {
-          provider,
-          model: modelId,
-          messages,
-          maxTokens: Math.min(
-            override?.maxTokens ?? settings.outputTokenCap,
-            settings.outputTokenCap,
-          ),
-          temperature: override?.temperature ?? null,
-          topP: override?.topP ?? null,
-          think: input.think && (entry.capabilities.reasoning || provider.reasoning),
-          signal: generation.controller.signal,
-          policy: this.deps.policy,
+      const supportsTools = entry.capabilities.tools || provider.tools;
+      const conversation: ProviderMessage[] = [...messages];
+      const handlers: StreamHandlers = {
+        onDelta: (text) => {
+          generation.text += text;
+          this.emit(generation, "delta", { text });
         },
-        {
-          onDelta: (text) => {
-            generation.text += text;
-            this.emit(generation, "delta", { text });
-          },
-          onReasoning: (text) => {
-            generation.reasoning += text;
-            this.emit(generation, "reasoning", { text });
-          },
+        onReasoning: (text) => {
+          generation.reasoning += text;
+          this.emit(generation, "reasoning", { text });
         },
-      );
+      };
+
+      for (let round = 0; ; round += 1) {
+        const result = await this.deps.streamChat(
+          {
+            provider,
+            model: modelId,
+            messages: conversation,
+            maxTokens: Math.min(
+              override?.maxTokens ?? settings.outputTokenCap,
+              settings.outputTokenCap,
+            ),
+            temperature: override?.temperature ?? null,
+            topP: override?.topP ?? null,
+            think: input.think && (entry.capabilities.reasoning || provider.reasoning),
+            signal: generation.controller.signal,
+            policy: this.deps.policy,
+            ...(supportsTools ? { tools: TOOL_DEFINITIONS } : {}),
+          },
+          handlers,
+        );
+        if (!supportsTools || result.toolCalls.length === 0) break;
+        if (round >= MAX_TOOL_ROUNDS) {
+          this.emit(generation, "error", {
+            code: "TOOL_LIMIT",
+            message: "The model kept calling tools, so the reply was stopped",
+          });
+          break;
+        }
+        const calls: ProviderToolCallPayload[] = result.toolCalls.map((call) => ({
+          id: call.id,
+          type: "function",
+          function: { name: call.name, arguments: call.arguments },
+        }));
+        conversation.push({ role: "assistant", content: "", tool_calls: calls });
+        for (const call of result.toolCalls) {
+          this.emit(generation, "tool", {
+            callId: call.id,
+            name: call.name,
+            status: "running",
+            summary: "",
+          });
+          const outcome = await this.runTool(call, generation, input, settings.timeZone);
+          this.emit(generation, "tool", {
+            callId: call.id,
+            name: call.name,
+            status: outcome.ok ? "done" : "error",
+            summary: outcome.summary,
+            ...(outcome.artifactId === undefined ? {} : { artifactId: outcome.artifactId }),
+            ...(outcome.suggestion === undefined ? {} : { suggestion: outcome.suggestion }),
+          });
+          conversation.push({ role: "tool", tool_call_id: call.id, content: outcome.content });
+        }
+        if (generation.controller.signal.aborted) break;
+      }
       const status: GenerationStatus = generation.controller.signal.aborted
         ? "cancelled"
         : "complete";
@@ -266,6 +320,32 @@ export class GenerationManager {
         message: error instanceof ApiError ? error.message : "The reply could not be generated",
       });
       await this.finish(generation, status, providerId, modelId);
+    }
+  }
+
+  private async runTool(
+    call: ToolCallRequest,
+    generation: Generation,
+    input: StartGenerationInput,
+    timeZone: string,
+  ): Promise<ToolOutcome> {
+    const run = this.deps.runTool ?? executeTool;
+    try {
+      return await run(call.name, call.arguments, {
+        userId: input.userId,
+        chatId: input.chatId,
+        messageId: generation.messageId,
+        timeZone,
+        chats: this.deps.chats,
+        artifacts: this.deps.artifacts,
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "the tool failed";
+      this.deps.logger.warn(
+        { generationId: generation.id, tool: call.name, error: message },
+        "tool failed",
+      );
+      return { ok: false, summary: message, content: JSON.stringify({ error: message }) };
     }
   }
 

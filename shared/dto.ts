@@ -12,6 +12,16 @@ export interface MessageDto {
   reasoning: ReasoningDto | null;
 }
 
+export interface ArtifactDto {
+  id: string;
+  chatId: string;
+  messageId: string;
+  filename: string;
+  size: number;
+  mediaType: string;
+  createdAt: string;
+}
+
 export interface ChatDto {
   id: string;
   title: string;
@@ -22,6 +32,7 @@ export interface ChatDto {
   modelResource: string | null;
   temporary: boolean;
   messages: MessageDto[];
+  artifacts: ArtifactDto[];
   activeGenerationId: string | null;
   malformed: boolean;
 }

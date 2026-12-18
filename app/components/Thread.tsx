@@ -9,7 +9,9 @@ import {
   Trash2,
   Volume2,
 } from "lucide-react";
-import type { MessageDto } from "~/lib/dto";
+import type { ArtifactDto, MessageDto } from "~/lib/dto";
+import { FileCards } from "~/components/FileCards";
+import { ToolChips } from "~/components/ToolChips";
 import { Markdown } from "~/components/Markdown";
 import { Thinking } from "~/components/Thinking";
 import { reasoningView } from "~/lib/reasoning";
@@ -25,6 +27,7 @@ const SUGGESTIONS = [
 
 interface ThreadProps {
   messages: MessageDto[];
+  artifacts: ArtifactDto[];
   stream: StreamState;
   pendingUserText: string | null;
   onRegenerate: (messageId: string) => void;
@@ -44,6 +47,7 @@ function readAloud(text: string): void {
 
 export function Thread({
   messages,
+  artifacts,
   stream,
   pendingUserText,
   onRegenerate,
@@ -229,6 +233,9 @@ export function Thread({
                     <div className="turn__body">
                       <Markdown>{message.text}</Markdown>
                     </div>
+                    <FileCards
+                      artifacts={artifacts.filter((artifact) => artifact.messageId === message.id)}
+                    />
                     <div className="turn__actions">
                       <button
                         type="button"
@@ -343,6 +350,7 @@ export function Thread({
                   onToggle={() => toggleReasoning("stream")}
                 />
               ) : null}
+              <ToolChips tools={stream.tools} />
               {stream.text.length > 0 ? (
                 <div className="turn__body">
                   <Markdown>{stream.text}</Markdown>

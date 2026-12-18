@@ -11,7 +11,14 @@ import { createLogger } from "@server/logger";
 import { GenerationManager } from "@server/generations/manager";
 import { writeJson } from "@server/storage/fsutil";
 import type { Settings } from "@server/providers/types";
-import type { ProviderMessage, StreamHandlers, StreamOptions } from "@server/providers/client";
+import type {
+  ProviderMessage,
+  StreamHandlers,
+  StreamOptions,
+  ToolCallRequest,
+} from "@server/providers/client";
+import { ArtifactStore } from "@server/storage/artifacts";
+import type { ToolContext, ToolOutcome } from "@server/tools";
 
 const USER_ID = "0b7e7f1a-6f43-4c1c-9a54-1c0e4a2b3f11";
 const MODEL = "local/test-model";
@@ -21,17 +28,24 @@ class ManualStream {
   handlers: StreamHandlers | null = null;
   signal: AbortSignal | null = null;
   prompts: ProviderMessage[] = [];
-  private settle: ((value: { finishReason: string }) => void) | null = null;
+  toolOption: unknown = undefined;
+  rounds = 0;
+  private settle: ((value: { finishReason: string; toolCalls: ToolCallRequest[] }) => void) | null =
+    null;
 
   stream = (options: StreamOptions, handlers: StreamHandlers) => {
     this.handlers = handlers;
     this.signal = options.signal;
     this.prompts = options.messages;
-    return new Promise<{ finishReason: string }>((resolve) => {
+    this.toolOption = options.tools;
+    this.rounds += 1;
+    return new Promise<{ finishReason: string; toolCalls: ToolCallRequest[] }>((resolve) => {
       this.settle = resolve;
-      options.signal.addEventListener("abort", () => resolve({ finishReason: "cancelled" }), {
-        once: true,
-      });
+      options.signal.addEventListener(
+        "abort",
+        () => resolve({ finishReason: "cancelled", toolCalls: [] }),
+        { once: true },
+      );
     });
   };
 
@@ -47,8 +61,8 @@ class ManualStream {
     this.handlers?.onReasoning(text);
   }
 
-  finish(): void {
-    this.settle?.({ finishReason: "stop" });
+  finish(toolCalls: ToolCallRequest[] = []): void {
+    this.settle?.({ finishReason: "stop", toolCalls });
   }
 }
 
@@ -95,16 +109,27 @@ let manager: GenerationManager;
 let manual: ManualStream;
 let chatId: string;
 
-function makeManager(streamFn: ManualStream["stream"]): GenerationManager {
+function makeManager(
+  streamFn: ManualStream["stream"],
+  options: {
+    tools?: boolean;
+    runTool?: (name: string, arguments_: string, context: ToolContext) => Promise<ToolOutcome>;
+  } = {},
+): GenerationManager {
+  const toolEntry = options.tools
+    ? { ...entry, capabilities: { ...entry.capabilities, tools: true } }
+    : entry;
   return new GenerationManager({
     paths,
     logger,
     chats,
-    catalog: { resolve: async () => ({ provider, entry }) },
+    artifacts: new ArtifactStore(paths),
+    catalog: { resolve: async () => ({ provider, entry: toolEntry }) },
     settings: { read: async () => settings },
     policy: { allowedHosts: null },
     memories: async () => [],
     streamChat: streamFn,
+    runTool: options.runTool,
   });
 }
 
@@ -328,6 +353,101 @@ describe("generation invariants", () => {
     const serialized = JSON.stringify(manual.prompts);
     expect(serialized).not.toContain("SECRET-REASONING");
     expect(serialized).toContain("Earlier answer");
+  });
+});
+
+describe("tool loop", () => {
+  const call: ToolCallRequest = {
+    id: "call_1",
+    name: "calculator",
+    arguments: '{"expression":"2+2"}',
+  };
+
+  it("runs the tool, streams its state and keeps generating the reply", async () => {
+    const seen: string[] = [];
+    manager = makeManager(manual.stream, {
+      tools: true,
+      runTool: async (name, raw, context) => {
+        seen.push(`${name}:${raw}:${context.chatId.length > 0 ? "chat" : "nochat"}`);
+        return {
+          ok: true,
+          summary: "2+2 = 4",
+          content: '{"result":4}',
+          artifactId: "artifact-1",
+        };
+      },
+    });
+    const started = await manager.start({ ...baseInput, chatId });
+    await manual.ready();
+    const events = readEvents(manager.subscribe(USER_ID, started.id, null), 999);
+
+    manual.finish([call]);
+    await waitFor(() => manual.rounds === 2);
+    await manual.ready();
+    expect(manual.toolOption).toBeDefined();
+    expect(manual.prompts).toContainEqual({
+      role: "tool",
+      tool_call_id: "call_1",
+      content: '{"result":4}',
+    });
+    expect(manual.prompts).toContainEqual({
+      role: "assistant",
+      content: "",
+      tool_calls: [
+        {
+          id: "call_1",
+          type: "function",
+          function: { name: call.name, arguments: call.arguments },
+        },
+      ],
+    });
+
+    manual.push("It is 4.");
+    manual.finish();
+
+    const received = await events;
+    const toolEvents = received.filter((event) => event.type === "tool");
+    expect(toolEvents.map((event) => event.data.status)).toEqual(["running", "done"]);
+    expect(toolEvents[1]?.data.summary).toBe("2+2 = 4");
+    expect(toolEvents[1]?.data.artifactId).toBe("artifact-1");
+    expect(seen).toHaveLength(1);
+
+    const assistants = await assistantMessages();
+    expect(assistants).toHaveLength(1);
+    const [assistant] = assistants;
+    if (assistant?.type !== "assistant") throw new Error("missing assistant");
+    expect(assistant.body).toBe("It is 4.");
+    expect(assistant.status).toBe("complete");
+  });
+
+  it("never offers tools to a provider that does not support them", async () => {
+    const started = await manager.start({ ...baseInput, chatId });
+    await manual.ready();
+    const events = readEvents(manager.subscribe(USER_ID, started.id, null), 999);
+    manual.finish([call]);
+    const received = await events;
+    expect(manual.toolOption).toBeUndefined();
+    expect(manual.rounds).toBe(1);
+    expect(received.some((event) => event.type === "tool")).toBe(false);
+  });
+
+  it("stops a model that keeps calling tools instead of looping forever", async () => {
+    manager = makeManager(manual.stream, {
+      tools: true,
+      runTool: async () => ({ ok: true, summary: "again", content: "{}" }),
+    });
+    const started = await manager.start({ ...baseInput, chatId });
+    const events = readEvents(manager.subscribe(USER_ID, started.id, null), 999);
+    for (let round = 1; round <= 5; round += 1) {
+      await waitFor(() => manual.rounds === round);
+      await manual.ready();
+      manual.finish([call]);
+    }
+    const received = await events;
+    expect(manual.rounds).toBe(5);
+    const failure = received.find((event) => event.type === "error");
+    expect(failure?.data.code).toBe("TOOL_LIMIT");
+    expect(received.some((event) => event.type === "done")).toBe(true);
   });
 });
 
