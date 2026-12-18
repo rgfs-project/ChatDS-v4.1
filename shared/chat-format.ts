@@ -2,12 +2,7 @@ import { isUuid } from "./ids";
 
 export const CHAT_FORMAT_VERSION = 1;
 
-export type MessageStatus =
-  | "complete"
-  | "cancelled"
-  | "failed"
-  | "timed_out"
-  | "interrupted";
+export type MessageStatus = "complete" | "cancelled" | "failed" | "timed_out" | "interrupted";
 
 export type ReasoningBlock = { text: string; startedAt?: string };
 
@@ -52,8 +47,7 @@ const ISO_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 const DELIMITER_LIKE = /^[ \t]*<!--[ \t]*cc:/;
 const FULL_DELIMITER =
   /^[ \t]*<!--[ \t]*cc:(system|user|reasoning|assistant)((?:[ \t]+[A-Za-z]+=(?:"(?:[^"\\]|\\.)*"|[A-Za-z0-9._-]+))*)[ \t]*-->[ \t]*$/;
-const ATTRIBUTE =
-  /(?:^|[ \t]+)([A-Za-z]+)=("(?:[^"\\]|\\.)*"|[A-Za-z0-9._-]+)/g;
+const ATTRIBUTE = /(?:^|[ \t]+)([A-Za-z]+)=("(?:[^"\\]|\\.)*"|[A-Za-z0-9._-]+)/g;
 const ESCAPED_DELIMITER_LIKE = /^\\+[ \t]*<!--[ \t]*cc:/;
 
 type BlockType = ChatMessage["type"] | "reasoning";
@@ -244,9 +238,7 @@ export function parseChatFile(text: string): ParseResult {
       }
       pendingReasoning = { id, text: bodyText, line: current.line };
     } else {
-      const pending = pendingReasoning as
-        | { id: string; text: string; line: number }
-        | null;
+      const pending = pendingReasoning as { id: string; text: string; line: number } | null;
       if (pending && pending.id !== id) {
         return fail("reasoning id must match the assistant id", pending.line);
       }
@@ -333,7 +325,9 @@ function quote(value: string): string {
 function serializeAttributes(message: ChatMessage): string {
   const parts: string[] = [];
   if (message.type === "user" && message.attachments.length > 0) {
-    parts.push(`<!-- cc:user id=${message.id} attachments=${quote(message.attachments.join(","))} -->`);
+    parts.push(
+      `<!-- cc:user id=${message.id} attachments=${quote(message.attachments.join(","))} -->`,
+    );
     return parts[0] ?? "";
   }
   parts.push(`id=${message.id}`);
@@ -358,13 +352,9 @@ export function serializeChatFile(chat: ChatFile): string {
   const blocks: string[] = [];
   for (const message of chat.messages) {
     if (message.type === "assistant" && message.reasoning) {
-      blocks.push(
-        `<!-- cc:reasoning id=${message.id} -->\n${escapeBody(message.reasoning.text)}`,
-      );
+      blocks.push(`<!-- cc:reasoning id=${message.id} -->\n${escapeBody(message.reasoning.text)}`);
     }
-    blocks.push(
-      `${serializeAttributes(message)}\n${escapeBody(message.body)}`,
-    );
+    blocks.push(`${serializeAttributes(message)}\n${escapeBody(message.body)}`);
   }
   if (blocks.length === 0) return `${header}\n`;
   return `${header}\n\n${blocks.join("\n\n")}\n`;
@@ -395,4 +385,3 @@ export function isReasoning(message: ChatMessage): message is AssistantMessage &
 } {
   return message.type === "assistant" && message.reasoning !== undefined;
 }
-

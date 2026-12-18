@@ -54,7 +54,6 @@ export function createMiscRoutes(ctx: AppContext): RouteDef[] {
         const needle = term.toLowerCase();
         const chats = await ctx.chats.list(user.id);
         const results: { id: string; type: "chat"; title: string; snippet: string }[] = [];
-        const empty: { id: string; type: "chat"; title: string; snippet: string }[] = [];
         for (const chat of chats) {
           let snippet = "";
           let matched = chat.title.toLowerCase().includes(needle);
@@ -201,9 +200,7 @@ export function createMiscRoutes(ctx: AppContext): RouteDef[] {
         const raw = await readJson<unknown>(ctx.paths.profileFile(user.id), null);
         const parsed = profileSchema.safeParse(raw);
         return jsonResponse({
-          profile: parsed.success
-            ? parsed.data
-            : { displayName: user.username, bio: "" },
+          profile: parsed.success ? parsed.data : { displayName: user.username, bio: "" },
         });
       },
     },
@@ -229,7 +226,8 @@ export function createMiscRoutes(ctx: AppContext): RouteDef[] {
           throw new ApiError("RATE_LIMITED", "Too many uploads. Try again in a moment.");
         }
         const filename = state.request.headers.get("x-filename") ?? "upload";
-        const declaredType = state.request.headers.get("content-type") ?? "application/octet-stream";
+        const declaredType =
+          state.request.headers.get("content-type") ?? "application/octet-stream";
         const bytes = new Uint8Array(await state.request.arrayBuffer());
         const meta = await ctx.attachments.upload(user.id, {
           bytes,

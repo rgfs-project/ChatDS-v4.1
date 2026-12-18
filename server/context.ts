@@ -14,11 +14,7 @@ import { UserStore } from "@server/storage/users";
 import { ensureDir, listFilesWithExtension, removeStaleTempFiles } from "@server/storage/fsutil";
 import { GenerationManager } from "@server/generations/manager";
 import { ModelCatalog } from "@server/providers/models";
-import {
-  defaultSettings,
-  ProviderStore,
-  SettingsStore,
-} from "@server/providers/store";
+import { defaultSettings, ProviderStore, SettingsStore } from "@server/providers/store";
 import type { SsrfPolicy } from "@server/providers/ssrf";
 import { isUuid } from "@shared/ids";
 import { promises as fs } from "node:fs";

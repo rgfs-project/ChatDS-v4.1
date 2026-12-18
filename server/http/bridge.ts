@@ -31,10 +31,7 @@ export function clientIpOf(request: IncomingMessage): string {
   return request.socket.remoteAddress ?? "0.0.0.0";
 }
 
-export async function sendWebResponse(
-  response: Response,
-  res: ServerResponse,
-): Promise<void> {
+export async function sendWebResponse(response: Response, res: ServerResponse): Promise<void> {
   res.statusCode = response.status;
   res.statusMessage = response.statusText;
   for (const [key, value] of response.headers) {

@@ -57,7 +57,10 @@ export function createGenerationRoutes(ctx: AppContext): RouteDef[] {
         const user = requireUser(state);
         const limit = ctx.limiters.generationPerUser.hit(`generation:${user.id}`);
         if (!limit.allowed) {
-          throw new ApiError("RATE_LIMITED", "You are sending messages faster than this instance allows");
+          throw new ApiError(
+            "RATE_LIMITED",
+            "You are sending messages faster than this instance allows",
+          );
         }
         const body = parseBody(startSchema, await readJsonBody(state.request));
         const regenerate = body.regenerateMessageId !== undefined;

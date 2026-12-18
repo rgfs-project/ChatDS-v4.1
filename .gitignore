@@ -10,3 +10,5 @@ playwright-report/
 coverage/
 *.log
 .DS_Store
+data-demo/
+.e2e-data/

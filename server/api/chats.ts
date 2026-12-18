@@ -72,7 +72,9 @@ function toMessageDto(message: ChatMessage, file: ChatFile): MessageDto {
   const previous = index > 0 ? file.messages[index - 1] : undefined;
   void previous;
   const reasoning =
-    message.reasoning === undefined ? null : { text: message.reasoning.text, durationSeconds: null };
+    message.reasoning === undefined
+      ? null
+      : { text: message.reasoning.text, durationSeconds: null };
   return {
     id: message.id,
     role: "assistant",
@@ -114,12 +116,7 @@ export function createChatRoutes(ctx: AppContext): RouteDef[] {
 
   const buildChat = async (_state: ApiState, userId: string, chatId: string) => {
     const loaded = await ctx.chats.load(userId, chatId);
-    return toChatDto(
-      chatId,
-      loaded.file,
-      loaded.meta,
-      ctx.generations.activeFor(userId, chatId),
-    );
+    return toChatDto(chatId, loaded.file, loaded.meta, ctx.generations.activeFor(userId, chatId));
   };
 
   return [
@@ -192,11 +189,7 @@ export function createChatRoutes(ctx: AppContext): RouteDef[] {
           });
           await ctx.chats.setMeta(user.id, chatId, { titleLocked: true });
         }
-        if (
-          body.pinned !== undefined ||
-          body.projectId !== undefined ||
-          body.model !== undefined
-        ) {
+        if (body.pinned !== undefined || body.projectId !== undefined || body.model !== undefined) {
           await ctx.chats.setMeta(user.id, chatId, {
             ...(body.pinned !== undefined ? { pinned: body.pinned } : {}),
             ...(body.projectId !== undefined ? { projectId: body.projectId } : {}),

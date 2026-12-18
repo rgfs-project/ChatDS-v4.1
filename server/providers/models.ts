@@ -70,8 +70,10 @@ export class ModelCatalog {
           label: modelId,
           visible: override?.visible ?? true,
           capabilities: {
-            image: (override?.capabilities.image ?? false) || provider.inputModalities.includes("image"),
-            audio: (override?.capabilities.audio ?? false) || provider.inputModalities.includes("audio"),
+            image:
+              (override?.capabilities.image ?? false) || provider.inputModalities.includes("image"),
+            audio:
+              (override?.capabilities.audio ?? false) || provider.inputModalities.includes("audio"),
             reasoning: (override?.capabilities.reasoning ?? false) || provider.reasoning,
             tools: (override?.capabilities.tools ?? false) || provider.tools,
           },

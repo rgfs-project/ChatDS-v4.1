@@ -6,7 +6,12 @@ import { type ApiState, type RouteDef, parseBody, readJsonBody } from "@server/a
 import { createHash } from "node:crypto";
 import { SESSION_COOKIE } from "@server/auth/sessions";
 import { hashPassword, isAcceptablePassword, verifyPassword } from "@server/auth/passwords";
-import { USERNAME_PATTERN, normaliseUsername, toPublicUser, UsernameTakenError } from "@server/storage/users";
+import {
+  USERNAME_PATTERN,
+  normaliseUsername,
+  toPublicUser,
+  UsernameTakenError,
+} from "@server/storage/users";
 import { clearCookie, serializeCookie } from "@server/http/cookies";
 import { jsonResponse } from "@shared/errors";
 import { recordAudit } from "@server/api/audit";
@@ -76,7 +81,10 @@ export function createAuthRoutes(ctx: AppContext): RouteDef[] {
         const body = parseBody(credentialsSchema, await readJsonBody(state.request));
         const username = normaliseUsername(body.username);
         if (!USERNAME_PATTERN.test(username)) {
-          throw new ApiError("VALIDATION", "Usernames use 3-32 characters: a-z, 0-9, dot, dash, underscore");
+          throw new ApiError(
+            "VALIDATION",
+            "Usernames use 3-32 characters: a-z, 0-9, dot, dash, underscore",
+          );
         }
         if (!isAcceptablePassword(body.password)) {
           throw new ApiError("VALIDATION", "Passwords must be at least 10 characters");

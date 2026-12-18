@@ -24,11 +24,7 @@ export interface CookieOptions {
   path?: string;
 }
 
-export function serializeCookie(
-  name: string,
-  value: string,
-  options: CookieOptions,
-): string {
+export function serializeCookie(name: string, value: string, options: CookieOptions): string {
   const parts = [`${name}=${encodeURIComponent(value)}`];
   parts.push(`Path=${options.path ?? "/"}`);
   if (options.maxAgeSeconds !== undefined) {

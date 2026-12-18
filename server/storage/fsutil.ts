@@ -26,10 +26,7 @@ export async function writeFileAtomic(
 ): Promise<void> {
   const dir = path.dirname(target);
   await ensureDir(dir);
-  const temp = path.join(
-    dir,
-    `.${path.basename(target)}.${randomBytes(6).toString("hex")}.tmp`,
-  );
+  const temp = path.join(dir, `.${path.basename(target)}.${randomBytes(6).toString("hex")}.tmp`);
   const handle = await fs.open(temp, "w", mode);
   try {
     await handle.writeFile(contents);

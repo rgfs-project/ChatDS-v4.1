@@ -36,7 +36,12 @@ export class ProjectStore {
     return locks.withLock(this.key(userId), async () => {
       const projects = await this.list(userId);
       const stamp = new Date().toISOString();
-      const project: Project = { id: newId(), name: name.trim(), createdAt: stamp, updatedAt: stamp };
+      const project: Project = {
+        id: newId(),
+        name: name.trim(),
+        createdAt: stamp,
+        updatedAt: stamp,
+      };
       await writeJson(this.paths.projectsFile(userId), {
         version: 1,
         projects: [...projects, project],

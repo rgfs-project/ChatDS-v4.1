@@ -155,6 +155,23 @@ export class AttachmentStore {
     return total;
   }
 
+  async list(userId: string): Promise<AttachmentMeta[]> {
+    const directory = `${this.paths.userDir(userId)}/attachments`;
+    let entries: string[] = [];
+    try {
+      entries = await fs.readdir(directory);
+    } catch {
+      return [];
+    }
+    const metas: AttachmentMeta[] = [];
+    for (const entry of entries) {
+      const raw = await readJson<unknown>(this.paths.attachmentMeta(userId, entry), null);
+      const parsed = attachmentMetaSchema.safeParse(raw);
+      if (parsed.success && parsed.data.ownerId === userId) metas.push(parsed.data);
+    }
+    return metas.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
   async remove(userId: string, id: string): Promise<void> {
     await this.meta(userId, id);
     await fs.rm(this.paths.attachmentDir(userId, id), { recursive: true, force: true });

@@ -2,8 +2,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import express from "express";
 import { createRequestHandler } from "react-router";
-import { loadConfig, ConfigError } from "@server/config";
-import { AppContext } from "@server/context";
+import { ConfigError } from "@server/config";
+import { getContext } from "@server/singleton";
 import { createApiDispatcher } from "@server/api";
 import { clientIpOf, sendWebResponse, toWebRequest } from "@server/http/bridge";
 import { newNonce, securityHeaders } from "@server/http/security";
@@ -12,18 +12,8 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = process.env.APP_ROOT ?? path.resolve(here, "..");
 
 async function main(): Promise<void> {
-  let config;
-  try {
-    config = loadConfig();
-  } catch (error) {
-    if (error instanceof ConfigError) {
-      process.stderr.write(`${error.message}\n`);
-      process.exit(1);
-    }
-    throw error;
-  }
-
-  const ctx = await AppContext.create(config);
+  const ctx = await getContext();
+  const config = ctx.config;
   await ctx.generations.recoverAtStartup();
   const api = createApiDispatcher(ctx);
 
@@ -41,9 +31,9 @@ async function main(): Promise<void> {
 
   app.use((req, res, next) => {
     const nonce = newNonce();
-    const headers = securityHeaders(nonce);
-    for (const [key, value] of Object.entries(headers)) res.setHeader(key, value);
-    res.setHeader("x-csp-nonce", nonce);
+    for (const [key, value] of Object.entries(securityHeaders(nonce))) {
+      res.setHeader(key, value);
+    }
     req.headers["x-csp-nonce"] = nonce;
     next();
   });
@@ -66,6 +56,7 @@ async function main(): Promise<void> {
   );
 
   app.all("/api/{*rest}", async (req, res) => {
+    res.setHeader("cache-control", "no-store");
     const webRequest = toWebRequest(req, clientIpOf(req));
     const response = await api.handle(webRequest, clientIpOf(req));
     await sendWebResponse(response, res);
@@ -77,13 +68,14 @@ async function main(): Promise<void> {
       next();
       return;
     }
+    res.setHeader("cache-control", "no-store");
     const webRequest = toWebRequest(req, clientIpOf(req));
     const response = await ssrHandler(webRequest);
     await sendWebResponse(response, res);
   });
 
   app.use((_req, res) => {
-    res.status(404).send("Not found");
+    res.status(404).setHeader("cache-control", "no-store").send("Not found");
   });
 
   const server = app.listen(config.port, config.host, () => {
@@ -105,6 +97,10 @@ async function main(): Promise<void> {
 }
 
 void main().catch((error: unknown) => {
+  if (error instanceof ConfigError) {
+    process.stderr.write(`${error.message}\n`);
+    process.exit(1);
+  }
   process.stderr.write(`failed to start: ${String(error)}\n`);
   process.exit(1);
 });

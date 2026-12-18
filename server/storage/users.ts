@@ -80,8 +80,7 @@ export class UserStore {
 
   async countAdmins(): Promise<number> {
     const users = await this.list();
-    return users.filter((user) => user.role === "admin" && user.status === "active")
-      .length;
+    return users.filter((user) => user.role === "admin" && user.status === "active").length;
   }
 
   async save(record: UserRecord): Promise<void> {
@@ -91,9 +90,7 @@ export class UserStore {
     });
   }
 
-  async create(
-    record: Omit<UserRecord, "createdAt" | "updatedAt">,
-  ): Promise<UserRecord> {
+  async create(record: Omit<UserRecord, "createdAt" | "updatedAt">): Promise<UserRecord> {
     return locks.withLock(this.registryKey, async () => {
       const index = await this.readIndex();
       const normalised = normaliseUsername(record.username);
@@ -101,17 +98,19 @@ export class UserStore {
         throw new UsernameTakenError(record.username);
       }
       const stamp = new Date().toISOString();
-      const full: UserRecord = { ...record, username: normalised, createdAt: stamp, updatedAt: stamp };
+      const full: UserRecord = {
+        ...record,
+        username: normalised,
+        createdAt: stamp,
+        updatedAt: stamp,
+      };
       await writeJson(this.paths.userFile(full.id), full);
       await this.rebuildIndexUnlocked();
       return full;
     });
   }
 
-  async update(
-    id: string,
-    mutate: (record: UserRecord) => UserRecord,
-  ): Promise<UserRecord> {
+  async update(id: string, mutate: (record: UserRecord) => UserRecord): Promise<UserRecord> {
     return locks.withLock(this.registryKey, async () => {
       const current = await this.getUser(id);
       if (!current) throw new Error("user not found");

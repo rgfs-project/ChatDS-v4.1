@@ -8,11 +8,7 @@ import { hashPassword, isAcceptablePassword } from "@server/auth/passwords";
 import { USERNAME_PATTERN, normaliseUsername, toPublicUser } from "@server/storage/users";
 import { recordAudit } from "@server/api/audit";
 import { probeProvider } from "@server/providers/client";
-import {
-  modelSettingsSchema,
-  providerConfigSchema,
-  settingsSchema,
-} from "@server/providers/types";
+import { modelSettingsSchema, providerConfigSchema, settingsSchema } from "@server/providers/types";
 import { toPublicProvider } from "@server/providers/store";
 import { resolveProviderTarget } from "@server/providers/ssrf";
 
@@ -29,7 +25,10 @@ const userPatchSchema = z.strictObject({
 });
 
 const providerCreateSchema = providerConfigSchema.omit({ id: true }).extend({
-  id: z.string().regex(/^[a-z0-9][a-z0-9-]{0,40}$/).optional(),
+  id: z
+    .string()
+    .regex(/^[a-z0-9][a-z0-9-]{0,40}$/)
+    .optional(),
   apiKey: z.string().max(500).nullable().optional(),
 });
 
@@ -101,7 +100,10 @@ export function createAdminRoutes(ctx: AppContext): RouteDef[] {
         const body = parseBody(userCreateSchema, await readJsonBody(state.request));
         const username = normaliseUsername(body.username);
         if (!USERNAME_PATTERN.test(username)) {
-          throw new ApiError("VALIDATION", "Usernames use 3-32 characters: a-z, 0-9, dot, dash, underscore");
+          throw new ApiError(
+            "VALIDATION",
+            "Usernames use 3-32 characters: a-z, 0-9, dot, dash, underscore",
+          );
         }
         if (!isAcceptablePassword(body.password)) {
           throw new ApiError("VALIDATION", "Passwords must be at least 10 characters");
@@ -133,8 +135,7 @@ export function createAdminRoutes(ctx: AppContext): RouteDef[] {
         if (!isUuid(userId)) throw new ApiError("NOT_FOUND", "Account not found");
         const body = parseBody(userPatchSchema, await readJsonBody(state.request));
         await guardLastAdmin(userId, body);
-        const digest =
-          body.password !== undefined ? await hashPassword(body.password) : undefined;
+        const digest = body.password !== undefined ? await hashPassword(body.password) : undefined;
         const updated = await ctx.users.update(userId, (record) => ({
           ...record,
           ...(body.role !== undefined ? { role: body.role } : {}),
@@ -244,7 +245,8 @@ export function createAdminRoutes(ctx: AppContext): RouteDef[] {
           target: provider.id,
           detail: JSON.stringify({
             ...body,
-            apiKey: body.apiKey === undefined ? undefined : body.apiKey === null ? "cleared" : "set",
+            apiKey:
+              body.apiKey === undefined ? undefined : body.apiKey === null ? "cleared" : "set",
           }),
         });
         return jsonResponse({ provider: toPublicProvider(provider) });

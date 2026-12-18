@@ -14,12 +14,7 @@ import { streamChatCompletion, type ProviderMessage } from "@server/providers/cl
 import { listFilesWithExtension, readJson, writeJson } from "@server/storage/fsutil";
 
 export type GenerationStatus =
-  | "running"
-  | "complete"
-  | "cancelled"
-  | "failed"
-  | "timed_out"
-  | "interrupted";
+  "running" | "complete" | "cancelled" | "failed" | "timed_out" | "interrupted";
 
 export interface GenerationEvent {
   seq: number;
@@ -219,7 +214,10 @@ export class GenerationManager {
           provider,
           model: modelId,
           messages,
-          maxTokens: Math.min(override?.maxTokens ?? settings.outputTokenCap, settings.outputTokenCap),
+          maxTokens: Math.min(
+            override?.maxTokens ?? settings.outputTokenCap,
+            settings.outputTokenCap,
+          ),
           temperature: override?.temperature ?? null,
           topP: override?.topP ?? null,
           think: input.think && (entry.capabilities.reasoning || provider.reasoning),
@@ -346,9 +344,12 @@ export class GenerationManager {
       modelResource: generation.modelResource,
     });
     await this.writeSnapshot(generation);
-    setTimeout(() => {
-      this.byId.delete(generation.id);
-    }, 10 * 60 * 1000).unref?.();
+    setTimeout(
+      () => {
+        this.byId.delete(generation.id);
+      },
+      10 * 60 * 1000,
+    ).unref?.();
   }
 
   private async persistAssistant(
@@ -491,9 +492,7 @@ export class GenerationManager {
             id: snapshot.messageId,
             body: snapshot.text,
             status: "interrupted",
-            ...(snapshot.reasoning.length > 0
-              ? { reasoning: { text: snapshot.reasoning } }
-              : {}),
+            ...(snapshot.reasoning.length > 0 ? { reasoning: { text: snapshot.reasoning } } : {}),
           });
         });
         recovered += 1;

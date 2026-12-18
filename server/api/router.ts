@@ -69,21 +69,23 @@ export function matchRoute(
 }
 
 export function parseBody<T>(
-  schema: { safeParse: (value: unknown) => { success: true; data: T } | { success: false; error: { issues: { path: PropertyKey[]; message: string }[] } } },
+  schema: {
+    safeParse: (
+      value: unknown,
+    ) =>
+      | { success: true; data: T }
+      | { success: false; error: { issues: { path: PropertyKey[]; message: string }[] } };
+  },
   raw: unknown,
 ): T {
   const result = schema.safeParse(raw);
   if (!result.success) {
-    throw new ApiError(
-      "VALIDATION",
-      "The request body is not valid",
-      {
-        issues: result.error.issues.slice(0, 8).map((issue) => ({
-          path: issue.path.join("."),
-          message: issue.message,
-        })),
-      },
-    );
+    throw new ApiError("VALIDATION", "The request body is not valid", {
+      issues: result.error.issues.slice(0, 8).map((issue) => ({
+        path: issue.path.join("."),
+        message: issue.message,
+      })),
+    });
   }
   return result.data;
 }

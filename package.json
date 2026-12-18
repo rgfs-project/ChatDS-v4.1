@@ -20,7 +20,8 @@
     "test:e2e": "playwright test",
     "verify": "npm run typecheck && npm run lint && npm run format:check && npm run test && npm run build",
     "user:create": "node --import tsx server/cli/user-create.ts",
-    "backup": "node --import tsx server/cli/backup.ts"
+    "backup": "node --import tsx server/cli/backup.ts",
+    "seed": "node --import tsx server/cli/seed-demo.ts"
   },
   "dependencies": {
     "@node-rs/argon2": "^2.0.2",

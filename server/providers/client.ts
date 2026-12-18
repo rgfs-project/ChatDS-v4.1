@@ -82,23 +82,16 @@ function openRequest(
     const options: https.RequestOptions = {
       protocol: target.url.protocol,
       hostname: target.url.hostname.replace(/^\[|\]$/g, ""),
-      port:
-        target.url.port === ""
-          ? isHttps
-            ? 443
-            : 80
-          : Number(target.url.port),
+      port: target.url.port === "" ? (isHttps ? 443 : 80) : Number(target.url.port),
       path,
       method,
       headers: { ...headers, host: target.url.host },
       lookup: (_hostname, _options, callback) => {
-        (
-          callback as unknown as (
-            err: null | Error,
-            address: string,
-            family: number,
-          ) => void
-        )(null, target.address, target.family);
+        (callback as unknown as (err: null | Error, address: string, family: number) => void)(
+          null,
+          target.address,
+          target.family,
+        );
       },
       timeout: timeoutMs,
     };

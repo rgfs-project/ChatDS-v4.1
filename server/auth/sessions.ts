@@ -28,9 +28,12 @@ export class SessionStore {
     private readonly paths: DataPaths,
     private readonly policy: SessionPolicy,
   ) {
-    this.sweeper = setInterval(() => {
-      void this.sweep();
-    }, 60 * 60 * 1000);
+    this.sweeper = setInterval(
+      () => {
+        void this.sweep();
+      },
+      60 * 60 * 1000,
+    );
     this.sweeper.unref?.();
   }
 

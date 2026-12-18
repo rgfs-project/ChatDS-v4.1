@@ -160,7 +160,12 @@ export class ChatStore {
 
   async create(
     userId: string,
-    options: { title: string; temporary: boolean; projectId: string | null; modelId: string | null },
+    options: {
+      title: string;
+      temporary: boolean;
+      projectId: string | null;
+      modelId: string | null;
+    },
   ): Promise<{ id: string; file: ChatFile }> {
     const chatId = newId();
     const now = new Date().toISOString();

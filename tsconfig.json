@@ -1,9 +1,5 @@
 {
-  "include": [
-    "**/*.ts",
-    "**/*.tsx",
-    ".react-router/types/**/*"
-  ],
+  "include": ["**/*.ts", "**/*.tsx", ".react-router/types/**/*"],
   "exclude": ["node_modules", "build", "test-results", "playwright-report"],
   "compilerOptions": {
     "lib": ["DOM", "DOM.Iterable", "ES2023"],

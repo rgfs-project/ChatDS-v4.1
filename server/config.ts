@@ -25,15 +25,11 @@ const envSchema = z.object({
   HOST: z.string().min(1).default("127.0.0.1"),
   DATA_DIR: z.string().min(1).default("./data"),
   INSTANCE_NAME: z.string().min(1).max(60).default("ChatUI"),
-  LOG_LEVEL: z
-    .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
-    .default("info"),
+  LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
   REGISTRATION_MODE: z.enum(["closed", "open"]).default("closed"),
   SESSION_ABSOLUTE_HOURS: z.coerce.number().int().min(1).max(8760).default(720),
   SESSION_IDLE_MINUTES: z.coerce.number().int().min(5).max(525600).default(1440),
-  COOKIE_SECURE: z
-    .enum(["auto", "always", "never"])
-    .default("auto"),
+  COOKIE_SECURE: z.enum(["auto", "always", "never"]).default("auto"),
   ALLOW_INSECURE_HTTP: booleanish(false),
   TRUST_PROXY: booleanish(false),
   PROVIDER_NAME: z.string().min(1).max(60).optional(),
@@ -42,7 +38,11 @@ const envSchema = z.object({
   PROVIDER_MODEL: z.string().min(1).optional(),
   DEFAULT_MODEL: z.string().min(1).optional(),
   OUTPUT_TOKEN_CAP: z.coerce.number().int().min(64).max(131072).default(4096),
-  MAX_UPLOAD_BYTES: z.coerce.number().int().min(1024).default(20 * 1024 * 1024),
+  MAX_UPLOAD_BYTES: z.coerce
+    .number()
+    .int()
+    .min(1024)
+    .default(20 * 1024 * 1024),
   USER_QUOTA_BYTES: z.coerce
     .number()
     .int()
@@ -89,9 +89,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   const parsed = envSchema.safeParse(env);
   if (!parsed.success) {
     throw new ConfigError(
-      parsed.error.issues.map(
-        (issue) => `${issue.path.join(".") || "env"}: ${issue.message}`,
-      ),
+      parsed.error.issues.map((issue) => `${issue.path.join(".") || "env"}: ${issue.message}`),
     );
   }
   const value = parsed.data;

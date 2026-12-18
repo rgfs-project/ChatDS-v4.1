@@ -98,14 +98,38 @@ describe("chat markdown format v1", () => {
 
   it.each([
     ["missing front matter", "hello"],
-    ["bad version", "---\nformatVersion: 2\ntitle: \"x\"\ncreatedAt: \"2026-09-11T17:03:12.000Z\"\nupdatedAt: \"2026-09-11T17:03:12.000Z\"\n---\n"],
-    ["wrong key order", "---\ntitle: \"x\"\nformatVersion: 1\ncreatedAt: \"2026-09-11T17:03:12.000Z\"\nupdatedAt: \"2026-09-11T17:03:12.000Z\"\n---\n"],
-    ["text before first delimiter", "---\nformatVersion: 1\ntitle: \"x\"\ncreatedAt: \"2026-09-11T17:03:12.000Z\"\nupdatedAt: \"2026-09-11T17:03:12.000Z\"\n---\nstray\n"],
-    ["unknown attribute", "---\nformatVersion: 1\ntitle: \"x\"\ncreatedAt: \"2026-09-11T17:03:12.000Z\"\nupdatedAt: \"2026-09-11T17:03:12.000Z\"\n---\n\n<!-- cc:assistant id=9d4470b2-1f4e-4c3b-8a11-7c2d5e6f8a22 status=complete bogus=1 -->\nhi\n"],
-    ["missing status", "---\nformatVersion: 1\ntitle: \"x\"\ncreatedAt: \"2026-09-11T17:03:12.000Z\"\nupdatedAt: \"2026-09-11T17:03:12.000Z\"\n---\n\n<!-- cc:assistant id=9d4470b2-1f4e-4c3b-8a11-7c2d5e6f8a22 -->\nhi\n"],
-    ["duplicate id", "---\nformatVersion: 1\ntitle: \"x\"\ncreatedAt: \"2026-09-11T17:03:12.000Z\"\nupdatedAt: \"2026-09-11T17:03:12.000Z\"\n---\n\n<!-- cc:user id=9d4470b2-1f4e-4c3b-8a11-7c2d5e6f8a22 -->\na\n\n<!-- cc:user id=9d4470b2-1f4e-4c3b-8a11-7c2d5e6f8a22 -->\nb\n"],
-    ["uppercase id", "---\nformatVersion: 1\ntitle: \"x\"\ncreatedAt: \"2026-09-11T17:03:12.000Z\"\nupdatedAt: \"2026-09-11T17:03:12.000Z\"\n---\n\n<!-- cc:user id=9D4470B2-1F4E-4C3B-8A11-7C2D5E6F8A22 -->\na\n"],
-    ["trailing reasoning", "---\nformatVersion: 1\ntitle: \"x\"\ncreatedAt: \"2026-09-11T17:03:12.000Z\"\nupdatedAt: \"2026-09-11T17:03:12.000Z\"\n---\n\n<!-- cc:reasoning id=9d4470b2-1f4e-4c3b-8a11-7c2d5e6f8a22 -->\nthinking\n"],
+    [
+      "bad version",
+      '---\nformatVersion: 2\ntitle: "x"\ncreatedAt: "2026-09-11T17:03:12.000Z"\nupdatedAt: "2026-09-11T17:03:12.000Z"\n---\n',
+    ],
+    [
+      "wrong key order",
+      '---\ntitle: "x"\nformatVersion: 1\ncreatedAt: "2026-09-11T17:03:12.000Z"\nupdatedAt: "2026-09-11T17:03:12.000Z"\n---\n',
+    ],
+    [
+      "text before first delimiter",
+      '---\nformatVersion: 1\ntitle: "x"\ncreatedAt: "2026-09-11T17:03:12.000Z"\nupdatedAt: "2026-09-11T17:03:12.000Z"\n---\nstray\n',
+    ],
+    [
+      "unknown attribute",
+      '---\nformatVersion: 1\ntitle: "x"\ncreatedAt: "2026-09-11T17:03:12.000Z"\nupdatedAt: "2026-09-11T17:03:12.000Z"\n---\n\n<!-- cc:assistant id=9d4470b2-1f4e-4c3b-8a11-7c2d5e6f8a22 status=complete bogus=1 -->\nhi\n',
+    ],
+    [
+      "missing status",
+      '---\nformatVersion: 1\ntitle: "x"\ncreatedAt: "2026-09-11T17:03:12.000Z"\nupdatedAt: "2026-09-11T17:03:12.000Z"\n---\n\n<!-- cc:assistant id=9d4470b2-1f4e-4c3b-8a11-7c2d5e6f8a22 -->\nhi\n',
+    ],
+    [
+      "duplicate id",
+      '---\nformatVersion: 1\ntitle: "x"\ncreatedAt: "2026-09-11T17:03:12.000Z"\nupdatedAt: "2026-09-11T17:03:12.000Z"\n---\n\n<!-- cc:user id=9d4470b2-1f4e-4c3b-8a11-7c2d5e6f8a22 -->\na\n\n<!-- cc:user id=9d4470b2-1f4e-4c3b-8a11-7c2d5e6f8a22 -->\nb\n',
+    ],
+    [
+      "uppercase id",
+      '---\nformatVersion: 1\ntitle: "x"\ncreatedAt: "2026-09-11T17:03:12.000Z"\nupdatedAt: "2026-09-11T17:03:12.000Z"\n---\n\n<!-- cc:user id=9D4470B2-1F4E-4C3B-8A11-7C2D5E6F8A22 -->\na\n',
+    ],
+    [
+      "trailing reasoning",
+      '---\nformatVersion: 1\ntitle: "x"\ncreatedAt: "2026-09-11T17:03:12.000Z"\nupdatedAt: "2026-09-11T17:03:12.000Z"\n---\n\n<!-- cc:reasoning id=9d4470b2-1f4e-4c3b-8a11-7c2d5e6f8a22 -->\nthinking\n',
+    ],
   ])("rejects malformed input: %s", (_label, text) => {
     const parsed = parseChatFile(text);
     expect(parsed.ok).toBe(false);

@@ -44,7 +44,7 @@ export function createApiDispatcher(ctx: AppContext): ApiDispatcher {
       const matched = matchRoute(routes, request.method, url.pathname);
       if (!matched) return errorResponse("NOT_FOUND", "No such endpoint");
       const headers = new Headers();
-      let state: ApiState = {
+      const state: ApiState = {
         request,
         url,
         params: matched.params,

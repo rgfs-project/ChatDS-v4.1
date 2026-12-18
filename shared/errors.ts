@@ -31,11 +31,7 @@ export class ApiError extends Error {
   readonly code: ErrorCode;
   readonly details: Record<string, unknown> | undefined;
 
-  constructor(
-    code: ErrorCode,
-    message: string,
-    details?: Record<string, unknown>,
-  ) {
+  constructor(code: ErrorCode, message: string, details?: Record<string, unknown>) {
     super(message);
     this.name = "ApiError";
     this.code = code;
@@ -52,8 +48,9 @@ export function errorResponse(
   message: string,
   details?: Record<string, unknown>,
 ): Response {
-  const body: { error: { code: ErrorCode; message: string; details?: unknown } } =
-    { error: { code, message } };
+  const body: { error: { code: ErrorCode; message: string; details?: unknown } } = {
+    error: { code, message },
+  };
   if (details && Object.keys(details).length > 0) {
     body.error.details = details;
   }

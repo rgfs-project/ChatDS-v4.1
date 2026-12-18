@@ -11,7 +11,10 @@ const BLOCKED_HOSTNAMES = new Set([
 
 function ipv4ToParts(address: string): number[] | null {
   const parts = address.split(".").map((part) => Number(part));
-  if (parts.length !== 4 || parts.some((part) => !Number.isInteger(part) || part < 0 || part > 255)) {
+  if (
+    parts.length !== 4 ||
+    parts.some((part) => !Number.isInteger(part) || part < 0 || part > 255)
+  ) {
     return null;
   }
   return parts;

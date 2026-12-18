@@ -34,9 +34,7 @@ export class ProviderStore {
       return empty;
     }
     const parsed = providerFileSchema.safeParse(raw);
-    const value: ProviderFile = parsed.success
-      ? parsed.data
-      : { version: 1, providers: [] };
+    const value: ProviderFile = parsed.success ? parsed.data : { version: 1, providers: [] };
     this.cache = value;
     return value;
   }
@@ -78,11 +76,7 @@ export class ProviderStore {
     });
   }
 
-  async bootstrap(input: {
-    name: string;
-    baseUrl: string;
-    apiKey: string | null;
-  }): Promise<void> {
+  async bootstrap(input: { name: string; baseUrl: string; apiKey: string | null }): Promise<void> {
     await locks.withLock(this.key, async () => {
       const current = await this.read();
       if (current.providers.length > 0) return;
