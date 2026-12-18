@@ -147,3 +147,35 @@ text. Model choice persists per conversation through `PATCH /api/chats/:id`.
 **Edge cases.** File too large or rejected type → toast, text preserved. Send while offline → the
 server returns `PROVIDER_UNAVAILABLE`, the message stays in the box, the error names the problem.
 Second send while streaming is impossible (the button is a stop control).
+
+## Tool chips
+
+- **Layout.** A single column above the answer text, `--space-2` apart, full column width. Each chip is
+  a bordered surface (`--radius-md`, 1 px `--hairline`, `--sunk`) with 8 px by 12 px padding.
+- **Content.** 13 px icon, then the human name in `--ink` at 500 weight, then an optional state word in
+  `--faint`. Expanding reveals the summary (`font-variant-numeric: tabular-nums`) and, for a created
+  file, an `Open the file` link.
+- **States.** running (spinner, 0.9 s linear, hidden from AT and stopped under reduced motion), done,
+  failed (`--danger` border and text).
+- **Touch.** On phones the chip button is `--touch-target` (44 px) high.
+- **Edge cases.** No summary and no artifact means the button is disabled rather than expanding to
+  nothing. Ten chips push the answer down, which is intended: the transcript is not compressed.
+
+## File cards
+
+- **Layout.** Rows under the assistant body: 16 px icon, then name over `type · size`, then
+  `Open` and `Download` links. `--space-2` gaps, `--radius-md`, hairline border, `--shadow-card`.
+- **Breakpoints.** Links stay on one line down to 360 px; the name wraps rather than truncating, so a
+  long generated filename is still readable.
+- **Edge cases.** Zero artifacts renders nothing. Sizes are formatted to one decimal above 1 kB.
+
+## Data panel (settings)
+
+- **Layout.** Two rows (export, import) using the shared `row` pattern, then, once a file is chosen, a
+  bordered preview card: a count line, a scrollable list capped at 20 entries, a `fieldset` of three
+  radios when conflicts exist, and `Import now`.
+- **States.** idle, reading, previewing, importing, error (alert), empty (`Nothing to import` toast).
+- **Accessibility.** The hidden file input is reached through a `label`, the radio group is a real
+  `fieldset` with a `legend`, and progress is announced with `role="status"`.
+- **Edge cases.** A file that is not JSON, a JSON file that is not a ChatUI export, an export with
+  unreadable conversations, and an export with hundreds of conversations all have a defined result.

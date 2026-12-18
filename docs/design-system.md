@@ -20,7 +20,7 @@ colour, radius, duration or spacing value; a review of the CSS should not find a
 | `--ink`      | `#0d0d0d` | primary text, primary button     |
 | `--ink-soft` | `#3c3c40` | secondary body text              |
 | `--muted`    | `#6e6e73` | labels, metadata                 |
-| `--faint`    | `#9a9aa0` | placeholders, disabled           |
+| `--faint`    | `#6b6b70` | placeholders, metadata (AA)      |
 | `--hairline` | `#e6e6e8` | 1 px separators                  |
 | `--accent`   | `#2f6fed` | the single accent                |
 
@@ -75,6 +75,11 @@ Tracking: `-0.011em` base, `-0.022em` on titles. Line height 1.65 for prose, 1.4
 | Model picker    | `Composer.tsx`                      | one model, many                      | focus                                | native `select` for keyboard and screen-reader support                   |
 | Send / stop     | `Composer.tsx`                      | send, stop, disabled                 | disabled when empty or provider down | `aria-label` changes with the action                                     |
 | Slash menu      | `Composer.tsx`                      | 4 commands                           | open, highlighted                    | `role="listbox"`/`option`, arrow keys, Enter                             |
+| Reply blocks    | `components/Blocks.tsx`             | card, steps, tabs, quiz, chart       | open tab, answered quiz              | plain React only, no HTML; tabs are real `tab`/`tabpanel` pairs          |
+| Preview card    | `Blocks.tsx`                        | html, svg                            | idle, loaded                         | explicit "Load preview"; `sandbox=""` iframe, no network, no top nav     |
+| Tool chips      | `components/ToolChips.tsx`          | running, done, error, suggestion     | running, done, failed, expanded      | list of buttons with `aria-expanded`; spinner hidden from AT             |
+| File cards      | `components/FileCards.tsx`          | created by a reply                   | —                                    | name, type, size; Open and Download are links with visible text          |
+| Data panel      | `components/DataPanel.tsx`          | export, import preview               | idle, busy, conflict, error          | file input labelled via `htmlFor`; radio group inside a `fieldset`       |
 | Table block     | `components/Markdown.tsx`           | scrollable                           | —                                    | wrapped in a scroll container, "Copy as rows"                            |
 | Code block      | `Markdown.tsx`                      | with language label                  | copied                               | copy button announces "Copied"                                           |
 | Dialog          | `components/Dialogs.tsx`            | prompt, choice, confirm              | open                                 | focus trapped and restored by Radix; title always present                |

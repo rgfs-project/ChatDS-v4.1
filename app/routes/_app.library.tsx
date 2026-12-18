@@ -23,15 +23,56 @@ export default function Library({ loaderData }: Route.ComponentProps) {
       <div className="page__head">
         <div>
           <h1 className="page__title">Library</h1>
-          <p className="page__subtitle">Files attached to your conversations.</p>
+          <p className="page__subtitle">
+            Files you attached and files a reply created, all kept on this server.
+          </p>
         </div>
       </div>
+
+      {loaderData.created.length > 0 ? (
+        <section className="panel" aria-labelledby="created-title">
+          <div className="panel__head">
+            <h2 className="panel__title" id="created-title">
+              Files replies created
+            </h2>
+          </div>
+          <div className="rows">
+            {loaderData.created.map((file) => (
+              <div key={file.id} className="row">
+                <div className="row__main">
+                  <span className="row__title">
+                    <FileText size={13} /> {file.filename}
+                  </span>
+                  <span className="row__meta">text/plain · {formatSize(file.size)}</span>
+                </div>
+                <div className="row__actions">
+                  <a
+                    className="secondary"
+                    href={`/api/artifacts/${file.id}/raw`}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Open
+                  </a>
+                  <a
+                    className="secondary"
+                    href={`/api/artifacts/${file.id}/raw`}
+                    download={file.filename}
+                  >
+                    Download
+                  </a>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
 
       <section className="panel">
         {loaderData.files.length === 0 ? (
           <div className="panel__body">
             <p className="row__meta" style={{ fontSize: "var(--text-sm)" }}>
-              Nothing here yet. Attach a file from the composer and it will appear in this list.
+              No attachments yet. Add a file from the composer and it will appear in this list.
             </p>
           </div>
         ) : (

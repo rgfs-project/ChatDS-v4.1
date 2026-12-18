@@ -30,6 +30,12 @@ Findings are either fixed or explicitly deferred with a reason.
 - The thinking row is a button with `aria-expanded`; the label text is real text, so it is announced
   as `Thinking` or `Thought for 12s`.
 - Decorative glyphs (avatar initials, brand mark, streaming cursor) are `aria-hidden`.
+- Tool chips are a list of buttons with `aria-expanded` when they have detail; the memory suggestion
+  offers one named **Save note** button, so an accidental click is the only way to store it and there
+  is no hidden write.
+- The import preview is a list with a radio group for conflicts; the choice is always a labelled
+  `input` inside a `fieldset`, never a bare icon. File cards expose **Open** and **Download** as links
+  with visible text.
 - `html lang="en"` and one `h1` per view.
 
 ### Contrast
@@ -40,12 +46,13 @@ Token pairs in `app/styles/themes.css` were chosen for body text at 4.5:1 and la
 | ------------------------------ | ---------------------- | ------ | ---------------------- | ------ |
 | `--ink` on `--paper`           | `#0d0d0d` on `#ffffff` | 19.5:1 | `#ededee` on `#0d0d0d` | 15.8:1 |
 | `--muted` on `--paper`         | `#6e6e73` on `#ffffff` | 5.4:1  | `#a0a0a6` on `#0d0d0d` | 7.0:1  |
-| `--faint` on `--paper`         | `#9a9aa0` on `#ffffff` | 2.9:1  | `#74747a` on `#0d0d0d` | 3.7:1  |
+| `--faint` on `--paper`         | `#6b6b70` on `#ffffff` | 5.3:1  | `#8b8b92` on `#0d0d0d` | 5.7:1  |
 | `--accent` on `--paper`        | `#2f6fed` on `#ffffff` | 4.6:1  | `#6f9dff` on `#0d0d0d` | 6.7:1  |
 | `--primary-ink` on `--primary` | `#ffffff` on `#0d0d0d` | 19.5:1 | `#0d0d0d` on `#f5f5f6` | 17.6:1 |
 | `--danger` on `--danger-wash`  | `#c0392b` on `#fdeeec` | 5.1:1  | `#ff8b7d` on `#2a1815` | 6.4:1  |
 
-`--faint` is used only for placeholders, disabled labels and metadata above 3:1, never for body copy.
+`--faint` was 2.9:1 in the first pass and was darkened (TD-11): it now clears 4.5:1 on `--paper`,
+`--shell` and `--sunk` in both themes, so placeholders and metadata are AA too.
 Status is never carried by colour alone: the temporary badge has text, error turns have a sentence.
 
 ### Motion, size, targets

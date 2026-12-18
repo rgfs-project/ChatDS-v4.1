@@ -25,6 +25,17 @@ data directory, every conversation a readable Markdown file. It speaks any OpenA
   text, and a `Ctrl`/`Cmd`+`K` palette.
 - **Temporary chats.** A reply that is never listed, never searched, never exported, and deleted when
   you leave it — plus a startup sweep so a crashed tab cannot leave one behind.
+- **Rich replies.** A small fenced block language (`chatui`) renders cards, steps, tabs, quizzes and
+  charts as inert React components, and an `html`/`svg` block gets a preview only after an explicit
+  click inside an opaque-origin iframe with no network and no same-origin access. The threat model was
+  written first.
+- **Tools.** Tool-capable models can run a calculator (a real parser, not `eval`), read the clock,
+  search your earlier conversations, create a text file, and propose a memory note that is stored only
+  when you press **Save note**. Chips show running, done or failed, and files land in the library.
+- **Export and import.** One JSON file holds every conversation as Markdown plus your notes. Import
+  shows a preview and asks what to do with conversations that already exist: skip, replace or keep
+  both. Nothing is resolved silently, and an imported chat goes through the same parser as a stored
+  one.
 - **Backup and restore.** `npm run backup` writes a directory with a checksum per file; verify refuses a
   tampered archive, an unlisted file, or an unknown format; restore refuses to overwrite a non-empty
   data directory unless forced.
@@ -37,11 +48,10 @@ data directory, every conversation a readable Markdown file. It speaks any OpenA
 
 These are gaps, not hidden features. See [docs/tech-debt.md](docs/tech-debt.md).
 
-- Rich reply blocks (cards, tabs, charts) and the sandboxed HTML preview.
-- Tools (calculator, file creation, memory suggestions).
-- Import with per-conflict resolution; export works.
 - Browser E2E and axe run in CI, but could not be executed in the container this was written in
-  (Chromium needs system libraries that require root to install).
+  (Chromium needs system libraries that require root to install). Every other check runs here.
+- React Router is pinned to 7.9.x although the brief named 8.x; the framework-mode API used here is
+  7.x and an upgrade is mechanical (TD-03).
 
 ## Requirements
 

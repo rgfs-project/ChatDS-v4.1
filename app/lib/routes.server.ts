@@ -20,7 +20,10 @@ export async function indexLoader(request: Request) {
 export async function libraryLoader(request: Request) {
   const { user } = await requireActor(request);
   const ctx = await getLoadedContext();
-  const attachments = await ctx.attachments.list(user.id);
+  const [attachments, artifacts] = await Promise.all([
+    ctx.attachments.list(user.id),
+    ctx.artifacts.listForUser(user.id),
+  ]);
   return {
     files: attachments.map((file) => ({
       id: file.id,
@@ -29,6 +32,13 @@ export async function libraryLoader(request: Request) {
       kind: file.kind,
       mediaType: file.mediaType,
       createdAt: file.createdAt,
+    })),
+    created: artifacts.map((artifact) => ({
+      id: artifact.id,
+      chatId: artifact.chatId,
+      filename: artifact.filename,
+      size: artifact.size,
+      createdAt: artifact.createdAt,
     })),
   };
 }

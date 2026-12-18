@@ -103,3 +103,41 @@ Naming is consistent: an action keeps one name from trigger to result. "Delete" 
 
 - Instance notice: admin-authored text, `role="status"`.
 - Streaming announcement (screen readers only): the tail of the streamed reply, then `Reply finished.`
+
+## Reply blocks
+
+| Where                 | String                                                              |
+| --------------------- | ------------------------------------------------------------------- |
+| Preview card idle     | `Load preview`                                                      |
+| Preview card warning  | `Runs inside a sandbox with no network and no access to this page.` |
+| Block parse failure   | `This block could not be read, so it is shown as text instead.`     |
+| Chart with no data    | `This chart has no numbers to draw.`                                |
+| Quiz before answering | `Choose an answer`                                                  |
+| Quiz after answering  | `Correct` / `Not quite`                                             |
+
+## Tools and files
+
+| Where                  | String                                                                                       |
+| ---------------------- | -------------------------------------------------------------------------------------------- |
+| Chip, running          | `running`                                                                                    |
+| Chip, failed           | `failed`                                                                                     |
+| Chip names             | `Calculator`, `Current time`, `Searched earlier chats`, `Created a file`, `Suggested a note` |
+| Chip detail link       | `Open the file`                                                                              |
+| Memory suggestion      | `Save note` · `Saved to memory` · `Note saved` · `The note could not be saved`               |
+| Tool limit             | `The model kept calling tools, so the reply was stopped`                                     |
+| File card              | `Open` · `Download` · `Text` · `1.2 kB`                                                      |
+| Library, created files | `Files replies created`                                                                      |
+| Library, empty         | `No attachments yet. Add a file from the composer and it will appear in this list.`          |
+
+## Data panel
+
+| Where            | String                                                                                                |
+| ---------------- | ----------------------------------------------------------------------------------------------------- |
+| Export row       | `Export everything` · `Every conversation as Markdown, plus your notes, in one JSON file.` · `Export` |
+| Import row       | `Import an export` · `You will see what is inside before anything is written.` · `Choose file`        |
+| Preview head     | `3 conversations, 2 notes · 1 already exists`                                                         |
+| Conflict choice  | `Conversations that already exist` · `Skip them` · `Replace them` · `Keep both`                       |
+| Preview actions  | `Import now` · `Working…`                                                                             |
+| Not JSON         | `That file is not JSON. Choose the file you exported from ChatUI.`                                    |
+| Import result    | `2 imported, 1 skipped` · `Nothing to import` · `The import did not finish. Try again.`               |
+| Rejected entries | `1 file cannot be read and will be skipped.`                                                          |
