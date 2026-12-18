@@ -56,6 +56,8 @@ const ATTRIBUTE =
   /(?:^|[ \t]+)([A-Za-z]+)=("(?:[^"\\]|\\.)*"|[A-Za-z0-9._-]+)/g;
 const ESCAPED_DELIMITER_LIKE = /^\\+[ \t]*<!--[ \t]*cc:/;
 
+type BlockType = ChatMessage["type"] | "reasoning";
+
 const ALLOWED_KEYS: Record<string, readonly string[]> = {
   system: ["id"],
   user: ["id", "attachments"],
@@ -218,9 +220,7 @@ export function parseChatFile(text: string): ParseResult {
     }
   }
 
-  let current:
-    | { type: ChatMessage["type"]; line: number; attrs: ParsedAttribute[] }
-    | null = null;
+  let current: { type: BlockType; line: number; attrs: ParsedAttribute[] } | null = null;
   let body: string[] = [];
 
   const flush = (): ParseFailure | null => {
@@ -277,7 +277,7 @@ export function parseChatFile(text: string): ParseResult {
       if (!full) return fail("malformed message delimiter", lineNumber);
       const error = flush();
       if (error) return error;
-      const type = (full[1] ?? "") as ChatMessage["type"];
+      const type = (full[1] ?? "") as BlockType;
       const attributes = parseAttributes(type, full[2] ?? "", lineNumber);
       if ("ok" in attributes) return attributes;
       const id = attributes.find((entry) => entry.key === "id")?.value ?? "";
@@ -305,11 +305,9 @@ export function parseChatFile(text: string): ParseResult {
   }
   const error = flush();
   if (error) return error;
-  if (pendingReasoning) {
-    return fail(
-      "reasoning block must be followed by its assistant block",
-      pendingReasoning.line,
-    );
+  const leftover = pendingReasoning as { id: string; text: string; line: number } | null;
+  if (leftover) {
+    return fail("reasoning block must be followed by its assistant block", leftover.line);
   }
 
   return { ok: true, chat: { ...front.chat, messages } };

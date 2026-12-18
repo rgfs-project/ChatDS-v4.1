@@ -1,0 +1,514 @@
+import { promises as fs } from "node:fs";
+import path from "node:path";
+import { z } from "zod";
+import type { ChatMessage, MessageStatus } from "@shared/chat-format";
+import { ApiError } from "@shared/errors";
+import { newId } from "@shared/ids";
+import type { DataPaths } from "@server/paths";
+import type { Logger } from "@server/logger";
+import type { ChatStore } from "@server/storage/chats";
+import type { ModelCatalog } from "@server/providers/models";
+import type { SettingsStore } from "@server/providers/store";
+import type { SsrfPolicy } from "@server/providers/ssrf";
+import { streamChatCompletion, type ProviderMessage } from "@server/providers/client";
+import { listFilesWithExtension, readJson, writeJson } from "@server/storage/fsutil";
+
+export type GenerationStatus =
+  | "running"
+  | "complete"
+  | "cancelled"
+  | "failed"
+  | "timed_out"
+  | "interrupted";
+
+export interface GenerationEvent {
+  seq: number;
+  type: "status" | "delta" | "reasoning" | "done" | "error" | "resync";
+  data: Record<string, unknown>;
+}
+
+type Subscriber = (event: GenerationEvent) => void;
+
+interface Generation {
+  id: string;
+  userId: string;
+  chatId: string;
+  messageId: string;
+  modelResource: string;
+  status: GenerationStatus;
+  seq: number;
+  text: string;
+  reasoning: string;
+  events: GenerationEvent[];
+  subscribers: Set<Subscriber>;
+  controller: AbortController;
+  persisted: boolean;
+  startedAt: string;
+}
+
+const snapshotSchema = z.strictObject({
+  id: z.string(),
+  userId: z.string(),
+  chatId: z.string(),
+  messageId: z.string(),
+  modelResource: z.string(),
+  status: z.enum(["running", "complete", "cancelled", "failed", "timed_out", "interrupted"]),
+  seq: z.number().int(),
+  text: z.string(),
+  reasoning: z.string(),
+  startedAt: z.string(),
+});
+
+const MAX_BUFFERED_EVENTS = 8000;
+
+export interface StartGenerationInput {
+  userId: string;
+  chatId: string;
+  content: string;
+  modelResource: string;
+  think: boolean;
+  mode: "append" | "regenerate";
+  regenerateMessageId?: string;
+  username: string;
+  timeZone: string;
+}
+
+export interface StartedGeneration {
+  id: string;
+  seq: number;
+  userMessageId: string;
+}
+
+export interface GenerationManagerDeps {
+  paths: DataPaths;
+  logger: Logger;
+  chats: ChatStore;
+  catalog: ModelCatalog;
+  settings: SettingsStore;
+  policy: SsrfPolicy;
+  memories: (userId: string) => Promise<string[]>;
+}
+
+function toMessageStatus(status: GenerationStatus): MessageStatus {
+  return status === "running" ? "interrupted" : status;
+}
+
+function estimateTokens(text: string): number {
+  return Math.max(1, Math.ceil(new TextEncoder().encode(text).length / 3));
+}
+
+export class GenerationManager {
+  private readonly active = new Map<string, Generation>();
+  private readonly byId = new Map<string, Generation>();
+
+  constructor(private readonly deps: GenerationManagerDeps) {}
+
+  private chatKey(userId: string, chatId: string): string {
+    return `${userId}:${chatId}`;
+  }
+
+  activeFor(userId: string, chatId: string): string | null {
+    return this.active.get(this.chatKey(userId, chatId))?.id ?? null;
+  }
+
+  status(userId: string, generationId: string): { status: GenerationStatus; seq: number } | null {
+    const generation = this.byId.get(generationId);
+    if (!generation || generation.userId !== userId) return null;
+    return { status: generation.status, seq: generation.seq };
+  }
+
+  async start(input: StartGenerationInput): Promise<StartedGeneration> {
+    if (this.active.has(this.chatKey(input.userId, input.chatId))) {
+      throw new ApiError(
+        "GENERATION_IN_PROGRESS",
+        "A reply is already being generated in this conversation",
+      );
+    }
+    await this.deps.catalog.resolve(input.modelResource);
+
+    let userMessageId: string;
+    if (input.mode === "regenerate" && input.regenerateMessageId !== undefined) {
+      const messageId = input.regenerateMessageId;
+      await this.deps.chats.mutate(input.userId, input.chatId, (file) => {
+        const index = file.messages.findIndex((message) => message.id === messageId);
+        if (index === -1) throw new ApiError("NOT_FOUND", "Message not found");
+        file.messages.splice(index);
+      });
+      const loaded = await this.deps.chats.load(input.userId, input.chatId);
+      const lastUser = [...loaded.file.messages]
+        .reverse()
+        .find((message) => message.type === "user");
+      if (!lastUser) throw new ApiError("CONFLICT", "There is nothing to regenerate");
+      userMessageId = lastUser.id;
+    } else {
+      userMessageId = newId();
+      const message: ChatMessage = {
+        type: "user",
+        id: userMessageId,
+        body: input.content,
+        attachments: [],
+      };
+      await this.deps.chats.appendMessage(input.userId, input.chatId, message, {
+        autoTitle: true,
+      });
+    }
+
+    const generation: Generation = {
+      id: newId(),
+      userId: input.userId,
+      chatId: input.chatId,
+      messageId: newId(),
+      modelResource: input.modelResource,
+      status: "running",
+      seq: 0,
+      text: "",
+      reasoning: "",
+      events: [],
+      subscribers: new Set(),
+      controller: new AbortController(),
+      persisted: false,
+      startedAt: new Date().toISOString(),
+    };
+    this.active.set(this.chatKey(input.userId, input.chatId), generation);
+    this.byId.set(generation.id, generation);
+    await this.writeSnapshot(generation);
+
+    void this.run(generation, input);
+
+    return { id: generation.id, seq: generation.seq, userMessageId };
+  }
+
+  private emit(
+    generation: Generation,
+    type: GenerationEvent["type"],
+    data: Record<string, unknown>,
+  ): void {
+    generation.seq += 1;
+    const event: GenerationEvent = { seq: generation.seq, type, data };
+    generation.events.push(event);
+    if (generation.events.length > MAX_BUFFERED_EVENTS) generation.events.shift();
+    for (const subscriber of generation.subscribers) {
+      try {
+        subscriber(event);
+      } catch {
+        generation.subscribers.delete(subscriber);
+      }
+    }
+  }
+
+  private async run(generation: Generation, input: StartGenerationInput): Promise<void> {
+    let providerId = "";
+    let modelId = "";
+    try {
+      const { provider, entry } = await this.deps.catalog.resolve(input.modelResource);
+      providerId = entry.providerId;
+      modelId = entry.id;
+      const settings = await this.deps.settings.read();
+      const override = settings.models[input.modelResource];
+      const messages = await this.assemblePrompt(
+        generation,
+        input,
+        entry.contextLength,
+        settings.outputTokenCap,
+        settings.timeZone,
+      );
+      this.emit(generation, "status", { status: "running", generationId: generation.id });
+
+      await streamChatCompletion(
+        {
+          provider,
+          model: modelId,
+          messages,
+          maxTokens: Math.min(override?.maxTokens ?? settings.outputTokenCap, settings.outputTokenCap),
+          temperature: override?.temperature ?? null,
+          topP: override?.topP ?? null,
+          think: input.think && (entry.capabilities.reasoning || provider.reasoning),
+          signal: generation.controller.signal,
+          policy: this.deps.policy,
+        },
+        {
+          onDelta: (text) => {
+            generation.text += text;
+            this.emit(generation, "delta", { text });
+          },
+          onReasoning: (text) => {
+            generation.reasoning += text;
+            this.emit(generation, "reasoning", { text });
+          },
+        },
+      );
+      const status: GenerationStatus = generation.controller.signal.aborted
+        ? "cancelled"
+        : "complete";
+      await this.finish(generation, status, providerId, modelId);
+    } catch (error) {
+      const code = error instanceof ApiError ? error.code : "PROVIDER_ERROR";
+      const status: GenerationStatus =
+        code === "PROVIDER_TIMEOUT"
+          ? "timed_out"
+          : generation.controller.signal.aborted
+            ? "cancelled"
+            : "failed";
+      this.deps.logger.warn({ generationId: generation.id, code }, "generation failed");
+      this.emit(generation, "error", {
+        code,
+        message: error instanceof ApiError ? error.message : "The reply could not be generated",
+      });
+      await this.finish(generation, status, providerId, modelId);
+    }
+  }
+
+  private async assemblePrompt(
+    generation: Generation,
+    input: StartGenerationInput,
+    contextLength: number,
+    outputCap: number,
+    timeZone: string,
+  ): Promise<ProviderMessage[]> {
+    const settings = await this.deps.settings.read();
+    const override = settings.models[input.modelResource];
+    const loaded = await this.deps.chats.load(input.userId, input.chatId);
+
+    const system: ProviderMessage[] = [];
+    for (const message of loaded.file.messages) {
+      if (message.type === "system") system.push({ role: "system", content: message.body });
+    }
+    const notes = await this.deps.memories(input.userId);
+    if (notes.length > 0) {
+      system.push({
+        role: "system",
+        content: `Notes the user asked you to remember:\n${notes.join("\n")}`,
+      });
+    }
+    if (override?.systemPrompt) {
+      const now = new Date();
+      system.push({
+        role: "system",
+        content: override.systemPrompt
+          .replaceAll("{username}", input.username)
+          .replaceAll("{date}", now.toISOString().slice(0, 10))
+          .replaceAll("{time}", now.toISOString().slice(11, 19))
+          .replaceAll("{timeZone}", timeZone),
+      });
+    }
+
+    const history: ProviderMessage[] = [];
+    for (const message of loaded.file.messages) {
+      if (message.type === "user" && message.body.trim().length > 0) {
+        history.push({ role: "user", content: message.body });
+      } else if (
+        message.type === "assistant" &&
+        message.id !== generation.messageId &&
+        message.body.trim().length > 0
+      ) {
+        history.push({ role: "assistant", content: message.body });
+      }
+    }
+
+    const budget = Math.max(512, contextLength - outputCap);
+    let used = system.reduce((total, message) => total + estimateTokens(message.content), 0);
+    for (const message of history) used += estimateTokens(message.content);
+    while (used > budget && history.length > 1) {
+      const removed = history.shift();
+      if (removed) used -= estimateTokens(removed.content);
+    }
+    if (used > budget) {
+      throw new ApiError(
+        "CONTEXT_TOO_LARGE",
+        "This conversation no longer fits the model's context window",
+      );
+    }
+    return [...system, ...history];
+  }
+
+  private async finish(
+    generation: Generation,
+    status: GenerationStatus,
+    providerId: string,
+    modelId: string,
+  ): Promise<void> {
+    generation.status = status;
+    if (!generation.persisted) {
+      generation.persisted = true;
+      this.active.delete(this.chatKey(generation.userId, generation.chatId));
+      try {
+        await this.persistAssistant(generation, status, providerId, modelId);
+      } catch (error) {
+        this.deps.logger.error(
+          { generationId: generation.id, error: String(error) },
+          "failed to persist assistant message",
+        );
+      }
+    }
+    this.emit(generation, "done", {
+      status,
+      messageId: generation.messageId,
+      modelResource: generation.modelResource,
+    });
+    await this.writeSnapshot(generation);
+    setTimeout(() => {
+      this.byId.delete(generation.id);
+    }, 10 * 60 * 1000).unref?.();
+  }
+
+  private async persistAssistant(
+    generation: Generation,
+    status: GenerationStatus,
+    providerId: string,
+    modelId: string,
+  ): Promise<void> {
+    const messageStatus: MessageStatus = toMessageStatus(status);
+    const message: ChatMessage = {
+      type: "assistant",
+      id: generation.messageId,
+      body: generation.text,
+      status: messageStatus,
+      ...(providerId.length > 0 ? { provider: providerId } : {}),
+      ...(modelId.length > 0 ? { model: modelId } : {}),
+      ...(generation.reasoning.length > 0 ? { reasoning: { text: generation.reasoning } } : {}),
+    };
+    await this.deps.chats.mutate(generation.userId, generation.chatId, (file) => {
+      if (file.messages.some((entry) => entry.id === generation.messageId)) return;
+      file.messages.push(message);
+    });
+  }
+
+  async stop(userId: string, generationId: string): Promise<void> {
+    const generation = this.byId.get(generationId);
+    if (!generation || generation.userId !== userId) {
+      throw new ApiError("GENERATION_NOT_FOUND", "Generation not found");
+    }
+    if (generation.status !== "running") return;
+    generation.controller.abort();
+  }
+
+  subscribe(
+    userId: string,
+    generationId: string,
+    lastEventId: number | null,
+  ): ReadableStream<Uint8Array> {
+    const generation = this.byId.get(generationId);
+    if (!generation || generation.userId !== userId) {
+      throw new ApiError("GENERATION_NOT_FOUND", "Generation not found");
+    }
+    const encoder = new TextEncoder();
+    let heartbeat: ReturnType<typeof setInterval> | null = null;
+    let subscriber: Subscriber | null = null;
+    return new ReadableStream<Uint8Array>({
+      start: (controller) => {
+        const write = (chunk: string) => {
+          try {
+            controller.enqueue(encoder.encode(chunk));
+          } catch {
+            if (subscriber) generation.subscribers.delete(subscriber);
+          }
+        };
+        const send = (event: GenerationEvent) => {
+          write(`id: ${event.seq}\nevent: ${event.type}\ndata: ${JSON.stringify(event.data)}\n\n`);
+          if (event.type === "done" || event.type === "error") {
+            setTimeout(() => {
+              try {
+                controller.close();
+              } catch {
+                return;
+              }
+            }, 10);
+          }
+        };
+
+        const oldest = generation.events[0]?.seq ?? generation.seq + 1;
+        if (lastEventId !== null && lastEventId < oldest - 1) {
+          write(
+            `id: ${generation.seq}\nevent: resync\ndata: ${JSON.stringify({
+              status: generation.status,
+            })}\n\n`,
+          );
+        } else {
+          const from = lastEventId ?? generation.seq;
+          for (const event of generation.events) {
+            if (event.seq > from) send(event);
+          }
+        }
+
+        if (generation.status === "running") {
+          subscriber = (event) => send(event);
+          generation.subscribers.add(subscriber);
+        } else {
+          setTimeout(() => {
+            try {
+              controller.close();
+            } catch {
+              return;
+            }
+          }, 10);
+        }
+
+        heartbeat = setInterval(() => write(": ping\n\n"), 15_000);
+      },
+      cancel: () => {
+        if (heartbeat) clearInterval(heartbeat);
+        if (subscriber) generation.subscribers.delete(subscriber);
+      },
+    });
+  }
+
+  private async writeSnapshot(generation: Generation): Promise<void> {
+    await writeJson(this.deps.paths.generationFile(generation.id), {
+      id: generation.id,
+      userId: generation.userId,
+      chatId: generation.chatId,
+      messageId: generation.messageId,
+      modelResource: generation.modelResource,
+      status: generation.status,
+      seq: generation.seq,
+      text: generation.text,
+      reasoning: generation.reasoning,
+      startedAt: generation.startedAt,
+    });
+  }
+
+  async recoverAtStartup(): Promise<number> {
+    const files = await listFilesWithExtension(this.deps.paths.generationsDir(), ".json");
+    let recovered = 0;
+    for (const file of files) {
+      const full = path.join(this.deps.paths.generationsDir(), file);
+      const raw = await readJson<unknown>(full, null);
+      const parsed = snapshotSchema.safeParse(raw);
+      if (!parsed.success) {
+        await fs.rm(full, { force: true });
+        continue;
+      }
+      const snapshot = parsed.data;
+      if (snapshot.status !== "running") {
+        await fs.rm(full, { force: true });
+        continue;
+      }
+      try {
+        await this.deps.chats.mutate(snapshot.userId, snapshot.chatId, (chat) => {
+          if (chat.messages.some((message) => message.id === snapshot.messageId)) return;
+          chat.messages.push({
+            type: "assistant",
+            id: snapshot.messageId,
+            body: snapshot.text,
+            status: "interrupted",
+            ...(snapshot.reasoning.length > 0
+              ? { reasoning: { text: snapshot.reasoning } }
+              : {}),
+          });
+        });
+        recovered += 1;
+        this.deps.logger.info(
+          { generationId: snapshot.id, chatId: snapshot.chatId },
+          "recovered interrupted generation",
+        );
+      } catch (error) {
+        this.deps.logger.warn(
+          { generationId: snapshot.id, error: String(error) },
+          "could not recover interrupted generation",
+        );
+      }
+      await fs.rm(full, { force: true });
+    }
+    return recovered;
+  }
+}
