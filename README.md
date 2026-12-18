@@ -50,8 +50,8 @@ These are gaps, not hidden features. See [docs/tech-debt.md](docs/tech-debt.md).
 
 - Browser E2E and axe run in CI, but could not be executed in the container this was written in
   (Chromium needs system libraries that require root to install). Every other check runs here.
-- React Router is pinned to 7.9.x although the brief named 8.x; the framework-mode API used here is
-  7.x and an upgrade is mechanical (TD-03).
+- React Router is 7.18.8, the latest 7.x, rather than the 8.x the brief named. 7.9.3 failed
+  `npm audit` on high-severity advisories, so it was raised; the 8.x step is still tracked (TD-03).
 
 ## Requirements
 

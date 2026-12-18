@@ -166,9 +166,10 @@ deviations:
 
 1. **Router and host.** Contracts describe a Vite SPA with a separate API process. Built as React
    Router 7 framework mode with Express 5 hosting both (D-01).
-2. **React Router version.** The design brief named React Router 8; this repo pins 7.9.x, whose
-   framework-mode API is the one implemented and tested here. Upgrading is mechanical and tracked in
-   the tech-debt register.
+2. **React Router version.** The design brief named React Router 8; this repo pins 7.18.8, the latest
+   7.x, whose framework-mode API is the one implemented and tested here. It was raised from 7.9.3 after
+   that version failed `npm audit` on a high-severity advisory set (XSS, open redirect, turbo-stream
+   RCE, DoS). Moving to 8.x is the remaining step and is tracked in the tech-debt register.
 3. **Chat attributes.** Pins, projects, per-chat model and the temporary flag live in
    `data/<user>/chat-meta.json` rather than the frozen four-key front matter, which stays exactly as
    specified.
