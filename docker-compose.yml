@@ -1,0 +1,32 @@
+services:
+  chatui:
+    build: .
+    image: chatui:local
+    restart: unless-stopped
+    user: node
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    tmpfs:
+      - /tmp
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: "3000"
+      DATA_DIR: /app/data
+      COOKIE_SECURE: always
+      INSTANCE_NAME: ChatUI
+      REGISTRATION_MODE: closed
+      LOG_LEVEL: info
+      PROVIDER_NAME: Local llama.cpp
+      PROVIDER_BASE_URL: http://host.docker.internal:8080/v1
+    volumes:
+      - ./data:/app/data
+    deploy:
+      resources:
+        limits:
+          memory: 1g
