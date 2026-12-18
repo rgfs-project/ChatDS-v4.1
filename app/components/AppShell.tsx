@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useNavigate, useRevalidator } from "react-router";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { Download, MoreHorizontal, PanelLeft, Pencil, Plus, Trash2 } from "lucide-react";
+import { Download, Ghost, MoreHorizontal, PanelLeft, Pencil, Plus, Trash2 } from "lucide-react";
 import { Sidebar, type ChatMenuAction } from "~/components/Sidebar";
 import { CommandPalette } from "~/components/CommandPalette";
 import { ChoiceDialog, ConfirmDialog, TextPromptDialog } from "~/components/Dialogs";
 import { api } from "~/lib/api";
+import { useTemporaryChat } from "~/components/TemporaryChat";
 import type { ChatSummaryDto, ProjectDto, SessionDto } from "~/lib/dto";
 
 interface AppShellProps {
@@ -14,19 +15,12 @@ interface AppShellProps {
   projects: ProjectDto[];
   children: ReactNode;
   currentChatId: string | null;
-  temporary: boolean;
 }
 
-export function AppShell({
-  session,
-  chats,
-  projects,
-  children,
-  currentChatId,
-  temporary,
-}: AppShellProps) {
+export function AppShell({ session, chats, projects, children, currentChatId }: AppShellProps) {
   const navigate = useNavigate();
   const revalidator = useRevalidator();
+  const { temporary } = useTemporaryChat();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [renamingId, setRenamingId] = useState<string | null>(null);
@@ -53,11 +47,11 @@ export function AppShell({
 
   const refresh = () => revalidator.revalidate();
 
-  const newChat = async () => {
+  const newChat = async (temporaryChat = false) => {
     try {
       const created = await api<{ chat: { id: string } }>("/api/chats", {
         method: "POST",
-        body: {},
+        body: temporaryChat ? { temporary: true } : {},
       });
       refresh();
       navigate(`/chat/${created.chat.id}`);
@@ -163,7 +157,11 @@ export function AppShell({
           </a>
 
           <div className="topbar__title">
-            {temporary ? <span className="badge">Temporary</span> : null}
+            {temporary ? (
+              <span className="badge" title="This conversation is deleted when you leave it">
+                Temporary
+              </span>
+            ) : null}
             {activeChat ? <span className="topbar__title-text">{activeChat.title}</span> : null}
             {activeChat ? (
               <DropdownMenu.Root>
@@ -193,6 +191,9 @@ export function AppShell({
                     </DropdownMenu.Item>
                     <DropdownMenu.Item className="menu-item" onSelect={() => void newChat()}>
                       <Plus size={14} /> New chat
+                    </DropdownMenu.Item>
+                    <DropdownMenu.Item className="menu-item" onSelect={() => void newChat(true)}>
+                      <Ghost size={14} /> New temporary chat
                     </DropdownMenu.Item>
                     <DropdownMenu.Separator className="menu-separator" />
                     <DropdownMenu.Item

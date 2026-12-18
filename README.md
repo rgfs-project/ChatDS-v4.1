@@ -23,6 +23,11 @@ data directory, every conversation a readable Markdown file. It speaks any OpenA
   `Thought for 12s`, collapsible and never shifting the text around it.
 - **Organising.** Pins, projects, a library of uploaded files, global search over titles and message
   text, and a `Ctrl`/`Cmd`+`K` palette.
+- **Temporary chats.** A reply that is never listed, never searched, never exported, and deleted when
+  you leave it — plus a startup sweep so a crashed tab cannot leave one behind.
+- **Backup and restore.** `npm run backup` writes a directory with a checksum per file; verify refuses a
+  tampered archive, an unlisted file, or an unknown format; restore refuses to overwrite a non-empty
+  data directory unless forced.
 - **Admin.** Providers with write-only keys and a connection test, per-model overrides, registration
   mode, an instance notice banner, accounts, and an append-only audit log.
 - **Design system, not a pile of styles.** One token layer, one accent, one icon family (Lucide),
@@ -32,11 +37,9 @@ data directory, every conversation a readable Markdown file. It speaks any OpenA
 
 These are gaps, not hidden features. See [docs/tech-debt.md](docs/tech-debt.md).
 
-- Temporary chats have storage and DTO support but no UI toggle.
 - Rich reply blocks (cards, tabs, charts) and the sandboxed HTML preview.
 - Tools (calculator, file creation, memory suggestions).
 - Import with per-conflict resolution; export works.
-- The backup/restore CLI entry point exists in `package.json` but is not implemented.
 - Browser E2E and axe run in CI, but could not be executed in the container this was written in
   (Chromium needs system libraries that require root to install).
 
@@ -57,6 +60,7 @@ cp .env.example .env          # point PROVIDER_BASE_URL at your server
 npm run build
 npm run user:create -- --username admin --admin
 npm start                     # http://127.0.0.1:3000
+npm run backup -- --out ./backups/first
 ```
 
 Development, with hot reload and the same API mounted as a route:

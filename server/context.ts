@@ -67,7 +67,7 @@ export class AppContext {
       config.maxUploadBytes,
       config.userQuotaBytes,
     );
-    this.generations = new GenerationManager({
+    this.generations = GenerationManager.withDefaults({
       paths: this.paths,
       logger: this.logger,
       chats: this.chats,
@@ -100,6 +100,10 @@ export class AppContext {
     }
     const users = await this.users.list();
     for (const user of users) {
+      const swept = await this.chats.sweepTemporary(user.id);
+      if (swept > 0) {
+        this.logger.info({ userId: user.id, swept }, "removed temporary chats left behind");
+      }
       await this.rebuildUserIndexes(user.id);
     }
   }

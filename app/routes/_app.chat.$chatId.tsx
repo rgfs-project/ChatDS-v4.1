@@ -10,6 +10,7 @@ import { isMissingChat, loadChatDto } from "~/lib/chat-data.server";
 import { requireActor } from "~/lib/server-data.server";
 import type { ShellData } from "~/lib/types";
 import { useGenerationStream } from "~/lib/useGenerationStream";
+import { useTemporaryChat } from "~/components/TemporaryChat";
 import type { AttachmentDto, ChatDto } from "~/lib/dto";
 
 export async function loader({ request, params }: Route.LoaderArgs) {
@@ -33,10 +34,28 @@ export default function ChatPage({ loaderData }: Route.ComponentProps) {
   const [renaming, setRenaming] = useState(false);
   const [moving, setMoving] = useState(false);
   const resumedRef = useRef(false);
+  const { setTemporary } = useTemporaryChat();
 
   useEffect(() => {
     setChat(loaderData.chat);
   }, [loaderData.chat]);
+
+  useEffect(() => {
+    setTemporary(chat?.temporary === true);
+    return () => setTemporary(false);
+  }, [chat?.id, chat?.temporary, setTemporary]);
+
+  useEffect(() => {
+    const isTemporary = chat?.temporary === true;
+    const id = chat?.id;
+    if (!isTemporary || id === undefined) return;
+    return () => {
+      setTimeout(() => {
+        if (window.location.pathname.includes(id)) return;
+        void api(`/api/chats/${id}`, { method: "DELETE" }).catch(() => undefined);
+      }, 80);
+    };
+  }, [chat?.id, chat?.temporary]);
 
   const models = shell.models;
   const chatId = chat?.id ?? "";

@@ -316,6 +316,21 @@ export class ChatStore {
     return raw.replace(/<!-- cc:(system|user|reasoning|assistant)[^>]*-->\n?/g, "").trimStart();
   }
 
+  async sweepTemporary(userId: string): Promise<number> {
+    const metaFile = await this.readMetaFile(userId);
+    const temporary = Object.values(metaFile.chats).filter((meta) => meta.temporary);
+    let removed = 0;
+    for (const meta of temporary) {
+      try {
+        await this.deleteChat(userId, meta.chatId);
+        removed += 1;
+      } catch {
+        continue;
+      }
+    }
+    return removed;
+  }
+
   async rebuildIndex(userId: string): Promise<number> {
     const summaries = await this.list(userId);
     await writeJson(this.paths.indexPath(userId), { version: 1, chats: summaries });

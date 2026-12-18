@@ -117,38 +117,40 @@ validated is the address that is dialled:
 
 Each invariant names the test that fails if it breaks.
 
-| ID     | Invariant                                                                               | Enforcement                          | Test                        |
-| ------ | --------------------------------------------------------------------------------------- | ------------------------------------ | --------------------------- |
-| INV-01 | Every API error uses the contract; unhandled errors become `INTERNAL` with no internals | `server/api/index.ts`                | `tests/api.test.ts`         |
-| INV-02 | Every body is schema-validated and unknown fields rejected                              | `server/api/router.ts`               | `tests/api.test.ts`         |
-| INV-03 | Responses are DTOs: no secrets, hashes or paths                                         | `shared/dto.ts`, `toPublicUser`      | `tests/api.test.ts`         |
-| INV-04 | Provider credentials never reach the browser                                            | `toPublicProvider` (strips `apiKey`) | `tests/api.test.ts`         |
-| INV-05 | A generation reaches exactly one terminal state                                         | `GenerationManager.finish`           | `tests/generations.test.ts` |
-| INV-06 | Closing an SSE connection never cancels a generation                                    | `subscribe` cancel handler           | `tests/generations.test.ts` |
-| INV-07 | The assistant message is written exactly once                                           | `persistAssistant` idempotence       | `tests/generations.test.ts` |
-| INV-08 | The user message is durable before `202`                                                | `GenerationManager.start`            | `tests/generations.test.ts` |
-| INV-09 | `formatVersion: 1` round-trips exactly                                                  | `shared/chat-format.ts`              | `tests/chat-format.test.ts` |
-| INV-10 | Malformed conversations are never modified                                              | `ChatStore.mutate` guard             | `tests/chat-format.test.ts` |
-| INV-11 | The index is derived and deletable                                                      | `ChatStore.rebuildIndex`             | admin rebuild route         |
-| INV-12 | No path contains request-controlled input                                               | `server/paths.ts`                    | `tests/paths.test.ts`       |
-| INV-13 | One non-terminal generation per conversation                                            | `active` map guard                   | `tests/generations.test.ts` |
-| INV-14 | Identity comes only from server state                                                   | `resolveActor`                       | `tests/api.test.ts`         |
-| INV-15 | No cross-user access, ever (404)                                                        | per-user paths                       | `tests/api.test.ts`         |
-| INV-16 | Every state change needs CSRF or same-origin                                            | `server/api/index.ts`                | `tests/api.test.ts`         |
-| INV-17 | Privilege change revokes sessions                                                       | `sessions.revokeAllForUser`          | `tests/generations.test.ts` |
-| INV-18 | Only validated `(provider, model)` pairs are sent                                       | `ModelCatalog.resolve`               | `tests/api.test.ts`         |
-| INV-19 | Provider endpoints pass SSRF validation                                                 | `resolveProviderTarget`              | `tests/ssrf.test.ts`        |
-| INV-20 | SSE replay never silently skips events                                                  | `subscribe` resync                   | `tests/generations.test.ts` |
-| INV-21 | No non-terminal generation after restart                                                | `recoverAtStartup`                   | `tests/generations.test.ts` |
-| INV-22 | Rendered Markdown never executes script or HTML                                         | `Markdown.tsx` (no `rehype-raw`)     | `tests/markdown.test.ts`    |
-| INV-23 | A stale response never overwrites newer state                                           | revalidation after settle            | `tests/scroll.test.ts`      |
-| INV-24 | Admin authorization is server-side on every route                                       | `auth: "admin"` table                | `tests/api.test.ts`         |
-| INV-25 | Secrets are write-only                                                                  | `toPublicProvider`                   | `tests/api.test.ts`         |
-| INV-26 | There is always one active admin                                                        | `guardLastAdmin`                     | `tests/api.test.ts`         |
-| INV-27 | Attachment bytes are never served as executable content                                 | `sniffMediaType` + `text/plain`      | `tests/uploads.test.ts`     |
+| ID     | Invariant                                                                               | Enforcement                                         | Test                        |
+| ------ | --------------------------------------------------------------------------------------- | --------------------------------------------------- | --------------------------- |
+| INV-01 | Every API error uses the contract; unhandled errors become `INTERNAL` with no internals | `server/api/index.ts`                               | `tests/api.test.ts`         |
+| INV-02 | Every body is schema-validated and unknown fields rejected                              | `server/api/router.ts`                              | `tests/api.test.ts`         |
+| INV-03 | Responses are DTOs: no secrets, hashes or paths                                         | `shared/dto.ts`, `toPublicUser`                     | `tests/api.test.ts`         |
+| INV-04 | Provider credentials never reach the browser                                            | `toPublicProvider`                                  | `tests/providers.test.ts`   |
+| INV-05 | A generation reaches exactly one terminal state                                         | `GenerationManager.finish`                          | `tests/generations.test.ts` |
+| INV-06 | Closing an SSE connection never cancels a generation                                    | `subscribe` cancel handler                          | `tests/generations.test.ts` |
+| INV-07 | The assistant message is written exactly once                                           | `persistAssistant` idempotence                      | `tests/generations.test.ts` |
+| INV-08 | The user message is durable before `202`                                                | `GenerationManager.start`                           | `tests/generations.test.ts` |
+| INV-09 | `formatVersion: 1` round-trips exactly                                                  | `shared/chat-format.ts`                             | `tests/chat-format.test.ts` |
+| INV-10 | Malformed conversations are never modified                                              | `ChatStore.mutate` guard                            | `tests/chat-format.test.ts` |
+| INV-11 | The index is derived and deletable                                                      | `ChatStore.rebuildIndex`                            | `tests/providers.test.ts`   |
+| INV-12 | No path contains request-controlled input                                               | `server/paths.ts`                                   | `tests/paths.test.ts`       |
+| INV-13 | One non-terminal generation per conversation                                            | `active` map guard                                  | `tests/generations.test.ts` |
+| INV-14 | Identity comes only from server state                                                   | `resolveActor`                                      | `tests/api.test.ts`         |
+| INV-15 | No cross-user access, ever (404)                                                        | per-user paths                                      | `tests/api.test.ts`         |
+| INV-16 | Every state change needs CSRF or same-origin                                            | `server/api/index.ts`                               | `tests/api.test.ts`         |
+| INV-17 | Privilege change revokes sessions                                                       | `sessions.revokeAllForUser`                         | `tests/generations.test.ts` |
+| INV-18 | Only validated `(provider, model)` pairs are sent                                       | `ModelCatalog.resolve`                              | `tests/providers.test.ts`   |
+| INV-19 | Provider endpoints pass SSRF validation                                                 | `resolveProviderTarget`                             | `tests/ssrf.test.ts`        |
+| INV-20 | SSE replay never silently skips events                                                  | `subscribe` resync                                  | `tests/generations.test.ts` |
+| INV-21 | No non-terminal generation after restart                                                | `recoverAtStartup`                                  | `tests/generations.test.ts` |
+| INV-22 | Rendered Markdown never executes script or HTML                                         | `Markdown.tsx` (no `rehype-raw`)                    | `tests/markdown.test.tsx`   |
+| INV-23 | A stale response never overwrites newer state                                           | one in-flight stream per chat, revalidate on settle | **gap** (tech debt)         |
+| INV-24 | Admin authorization is server-side on every route                                       | `auth: "admin"` route table                         | `tests/api.test.ts`         |
+| INV-25 | Secrets are write-only                                                                  | `toPublicProvider`                                  | `tests/providers.test.ts`   |
+| INV-26 | There is always one active admin                                                        | `guardLastAdmin`                                    | **gap** (tech debt)         |
+| INV-27 | Attachment bytes are never served as executable content                                 | `sniffMediaType` + `text/plain`                     | `tests/uploads.test.ts`     |
+| INV-28 | Storage paths never derive from an uploaded filename                                    | UUID-only path segments                             | `tests/paths.test.ts`       |
 
-Tests listed but not yet written are tracked in [docs/tech-debt.md](docs/tech-debt.md) with a
-severity; an invariant without a test is a gap, not an assumption.
+Two invariants are enforced in code but not yet covered by an automated test (INV-23, INV-26). They
+are recorded as gaps with a severity in [docs/tech-debt.md](docs/tech-debt.md) rather than claimed as
+covered.
 
 ## Deviations from `.Phases/00-contracts.md`
 

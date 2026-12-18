@@ -7,7 +7,8 @@
 - [ ] A signed-in smoke test passes against the built server: sign in, send a message, stop a reply,
       reload mid-reply and confirm it reattaches, export a chat, delete a chat.
 - [ ] A restart during a reply leaves one `status=interrupted` message and no non-terminal generation.
-- [ ] `data/` is backed up and the restore has been tested once, not just taken.
+- [ ] `npm run backup -- --out ./backups/<date>` completed, and `npm run backup -- verify --from ./backups/<date>` reports every file verified.
+- [ ] A restore has been rehearsed against a scratch directory (`restore --from <dir> --data-dir /tmp/restore-check`) and one conversation loaded from it, not just taken.
 - [ ] `data/_system/providers.json` is treated as secret material in the backup.
 - [ ] The instance has at least two active admins.
 - [ ] `COOKIE_SECURE` is set and the app is reachable only through HTTPS (the server refuses to boot

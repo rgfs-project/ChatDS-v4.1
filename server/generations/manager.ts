@@ -10,7 +10,12 @@ import type { ChatStore } from "@server/storage/chats";
 import type { ModelCatalog } from "@server/providers/models";
 import type { SettingsStore } from "@server/providers/store";
 import type { SsrfPolicy } from "@server/providers/ssrf";
-import { streamChatCompletion, type ProviderMessage } from "@server/providers/client";
+import {
+  streamChatCompletion,
+  type ProviderMessage,
+  type StreamHandlers,
+  type StreamOptions,
+} from "@server/providers/client";
 import { listFilesWithExtension, readJson, writeJson } from "@server/storage/fsutil";
 
 export type GenerationStatus =
@@ -78,8 +83,12 @@ export interface GenerationManagerDeps {
   paths: DataPaths;
   logger: Logger;
   chats: ChatStore;
-  catalog: ModelCatalog;
-  settings: SettingsStore;
+  catalog: Pick<ModelCatalog, "resolve">;
+  settings: Pick<SettingsStore, "read">;
+  streamChat: (
+    options: StreamOptions,
+    handlers: StreamHandlers,
+  ) => Promise<{ finishReason: string }>;
   policy: SsrfPolicy;
   memories: (userId: string) => Promise<string[]>;
 }
@@ -97,6 +106,10 @@ export class GenerationManager {
   private readonly byId = new Map<string, Generation>();
 
   constructor(private readonly deps: GenerationManagerDeps) {}
+
+  static withDefaults(deps: Omit<GenerationManagerDeps, "streamChat">): GenerationManager {
+    return new GenerationManager({ ...deps, streamChat: streamChatCompletion });
+  }
 
   private chatKey(userId: string, chatId: string): string {
     return `${userId}:${chatId}`;
@@ -209,7 +222,7 @@ export class GenerationManager {
       );
       this.emit(generation, "status", { status: "running", generationId: generation.id });
 
-      await streamChatCompletion(
+      await this.deps.streamChat(
         {
           provider,
           model: modelId,
@@ -425,7 +438,7 @@ export class GenerationManager {
             })}\n\n`,
           );
         } else {
-          const from = lastEventId ?? generation.seq;
+          const from = lastEventId ?? 0;
           for (const event of generation.events) {
             if (event.seq > from) send(event);
           }

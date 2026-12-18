@@ -2,6 +2,7 @@ import { Outlet, useLocation } from "react-router";
 import type { Route } from "./+types/_app";
 import { AppShell } from "~/components/AppShell";
 import { ToastProvider } from "~/components/Toasts";
+import { TemporaryChatProvider } from "~/components/TemporaryChat";
 import { buildShellData, requireActor } from "~/lib/server-data.server";
 import { setCsrfToken } from "~/lib/api";
 
@@ -18,15 +19,16 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
 
   return (
     <ToastProvider>
-      <AppShell
-        session={loaderData.session}
-        chats={loaderData.chats}
-        projects={loaderData.projects}
-        currentChatId={currentChatId}
-        temporary={false}
-      >
-        <Outlet context={loaderData} />
-      </AppShell>
+      <TemporaryChatProvider>
+        <AppShell
+          session={loaderData.session}
+          chats={loaderData.chats}
+          projects={loaderData.projects}
+          currentChatId={currentChatId}
+        >
+          <Outlet context={loaderData} />
+        </AppShell>
+      </TemporaryChatProvider>
     </ToastProvider>
   );
 }

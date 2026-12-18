@@ -217,6 +217,16 @@ describe("HTTP contract", () => {
     expect(first.error.message).toBe(second.error.message);
   });
 
+  it("INV-24: refuses admin routes to a non-admin, server-side", async () => {
+    const response = await dispatcher.handle(
+      request("/api/admin/users", { cookies: firstCookies }),
+      "127.0.0.1",
+    );
+    expect(response.status).toBe(403);
+    const payload = (await response.json()) as { error: { code: string } };
+    expect(payload.error.code).toBe("FORBIDDEN");
+  });
+
   it("INV-03: keeps sessions out of responses", async () => {
     const response = await dispatcher.handle(
       request("/api/auth/session", { cookies: firstCookies }),
