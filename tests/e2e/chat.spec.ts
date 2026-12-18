@@ -4,6 +4,7 @@ import { expect, test } from "@playwright/test";
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveURL(/\/chat\//);
+  await page.waitForSelector("html[data-hydrated='true']");
 });
 
 test("renders the seeded conversation server-side with a document title", async ({ page }) => {

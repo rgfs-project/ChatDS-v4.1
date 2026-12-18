@@ -190,7 +190,9 @@ export function Sidebar({
             <button
               type="button"
               className="account__button"
-              aria-label={`Account menu for ${user?.username ?? "a signed-out visitor"}`}
+              aria-label={`${user?.username ?? "Signed out"} ${
+                user?.role === "admin" ? "Administrator" : "Member"
+              }, account menu`}
             >
               <span className="avatar" aria-hidden="true">
                 {initials(user?.username ?? "?")}

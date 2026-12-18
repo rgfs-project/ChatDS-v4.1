@@ -10,6 +10,7 @@ setup("signs in through the form once and keeps the session", async ({ page }) =
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/chat\//);
+  await page.waitForSelector("html[data-hydrated='true']");
   await expect(page.getByRole("textbox", { name: "Message" })).toBeVisible();
   await page.context().storageState({ path: STATE_PATH });
 });
