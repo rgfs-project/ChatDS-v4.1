@@ -28,7 +28,7 @@ export type GenerationStatus =
 
 export interface GenerationEvent {
   seq: number;
-  type: "status" | "delta" | "reasoning" | "done" | "error" | "resync" | "tool";
+  type: "status" | "delta" | "reasoning" | "done" | "error" | "resync" | "tool" | "notice";
   data: Record<string, unknown>;
 }
 
@@ -270,9 +270,9 @@ export class GenerationManager {
         );
         if (!supportsTools || result.toolCalls.length === 0) break;
         if (round >= MAX_TOOL_ROUNDS) {
-          this.emit(generation, "error", {
+          this.emit(generation, "notice", {
             code: "TOOL_LIMIT",
-            message: "The model kept calling tools, so the reply was stopped",
+            message: "The model kept calling tools, so no further tools were run",
           });
           break;
         }

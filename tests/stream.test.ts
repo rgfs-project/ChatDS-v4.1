@@ -148,4 +148,21 @@ describe("stream state ordering", () => {
     ]);
     expect(finished.tools).toEqual([]);
   });
+
+  it("keeps a notice without ending the reply", () => {
+    const state = play([
+      { type: "attach", generationId: "gen-1" },
+      { type: "notice", generationId: "gen-1", message: "No further tools were run" },
+    ]);
+    expect(state.notice).toBe("No further tools were run");
+    expect(state.status).toBe("running");
+    const done = reduceStream(state, {
+      type: "done",
+      generationId: "gen-1",
+      status: "complete",
+      messageId: "m",
+    });
+    expect(done.status).toBe("done");
+    expect(done.notice).toBe("No further tools were run");
+  });
 });

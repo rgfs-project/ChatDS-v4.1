@@ -590,3 +590,9 @@
 .file-card__action:hover {
   text-decoration: underline;
 }
+
+.turn__notice {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-sm);
+  color: var(--muted);
+}

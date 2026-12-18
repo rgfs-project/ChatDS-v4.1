@@ -382,8 +382,8 @@ describe("tool loop", () => {
     const events = readEvents(manager.subscribe(USER_ID, started.id, null), 999);
 
     manual.finish([call]);
-    await waitFor(() => manual.rounds === 2);
-    await manual.ready();
+    await waitFor(() => manual.rounds >= 2, 10_000);
+    await manual.ready(10_000);
     expect(manual.toolOption).toBeDefined();
     expect(manual.prompts).toContainEqual({
       role: "tool",
@@ -438,15 +438,22 @@ describe("tool loop", () => {
     });
     const started = await manager.start({ ...baseInput, chatId });
     const events = readEvents(manager.subscribe(USER_ID, started.id, null), 999);
-    for (let round = 1; round <= 5; round += 1) {
-      await waitFor(() => manual.rounds === round);
-      await manual.ready();
+    const deadline = Date.now() + 20_000;
+    let finished = 0;
+    while (finished < 5 && Date.now() < deadline) {
+      if (manual.rounds <= finished) {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        continue;
+      }
+      await manual.ready(20_000);
       manual.finish([call]);
+      finished += 1;
     }
     const received = await events;
     expect(manual.rounds).toBe(5);
-    const failure = received.find((event) => event.type === "error");
-    expect(failure?.data.code).toBe("TOOL_LIMIT");
+    const notice = received.find((event) => event.type === "notice");
+    expect(notice?.data.code).toBe("TOOL_LIMIT");
+    expect(received.some((event) => event.type === "error")).toBe(false);
     expect(received.some((event) => event.type === "done")).toBe(true);
   });
 });

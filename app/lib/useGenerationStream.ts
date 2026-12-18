@@ -77,6 +77,12 @@ export function useGenerationStream(chatId: string, options: UseStreamOptions = 
           }),
         );
       });
+      source.addEventListener("notice", (event) => {
+        const data = read(event);
+        const message = typeof data.message === "string" ? data.message : "";
+        if (message.length === 0) return;
+        setState((previous) => reduceStream(previous, { type: "notice", generationId, message }));
+      });
       source.addEventListener("done", (event) => {
         const data = read(event);
         close();

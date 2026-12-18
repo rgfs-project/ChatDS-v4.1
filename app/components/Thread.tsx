@@ -357,6 +357,11 @@ export function Thread({
                   {streaming ? <span className="streaming-cursor" aria-hidden="true" /> : null}
                 </div>
               ) : null}
+              {stream.notice !== null ? (
+                <p className="turn__notice" role="note">
+                  {stream.notice}
+                </p>
+              ) : null}
               {stream.status === "error" ? (
                 <div className="error-turn">
                   <span>{stream.errorMessage ?? "The reply failed."}</span>

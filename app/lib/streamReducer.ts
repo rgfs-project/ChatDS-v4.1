@@ -11,6 +11,7 @@ export interface StreamState {
   elapsedSeconds: number;
   errorMessage: string | null;
   errorCode: string | null;
+  notice: string | null;
   tools: ToolEventDto[];
 }
 
@@ -21,6 +22,7 @@ export type StreamAction =
   | { type: "done"; generationId: string; status: string; messageId: string | null }
   | { type: "error"; generationId: string; code: string; message: string }
   | { type: "tool"; generationId: string; tool: ToolEventDto }
+  | { type: "notice"; generationId: string; message: string }
   | { type: "resync"; generationId: string }
   | { type: "tick"; elapsedSeconds: number }
   | { type: "reset" };
@@ -34,6 +36,7 @@ export const EMPTY_STREAM: StreamState = {
   elapsedSeconds: 0,
   errorMessage: null,
   errorCode: null,
+  notice: null,
   tools: [],
 };
 
@@ -84,6 +87,8 @@ export function reduceStream(state: StreamState, action: StreamAction): StreamSt
       return state.status === "done"
         ? state
         : { ...state, status: "error", errorCode: action.code, errorMessage: action.message };
+    case "notice":
+      return state.status === "running" ? { ...state, notice: action.message } : state;
     case "tool": {
       if (state.status !== "running") return state;
       const existing = state.tools.findIndex((tool) => tool.callId === action.tool.callId);
