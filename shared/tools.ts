@@ -4,6 +4,14 @@ export interface ToolCall {
   arguments: string;
 }
 
+export interface ToolArgumentErrorDto {
+  code: "INVALID_ARGUMENTS" | "UNKNOWN_TOOL" | "TOOL_FAILED";
+  path: string;
+  message: string;
+  raw: string;
+  schema?: unknown;
+}
+
 export interface ToolEventDto {
   callId: string;
   name: string;
@@ -11,7 +19,10 @@ export interface ToolEventDto {
   summary: string;
   artifactId?: string;
   suggestion?: string;
+  error?: ToolArgumentErrorDto;
 }
+
+export const MAX_ARGUMENT_RETRIES = 1;
 
 export const TOOL_NAMES = [
   "calculator",

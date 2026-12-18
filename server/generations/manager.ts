@@ -18,9 +18,15 @@ import {
   type StreamOptions,
   type ToolCallRequest,
 } from "@server/providers/client";
-import { TOOL_DEFINITIONS } from "@shared/tools";
+import { MAX_ARGUMENT_RETRIES, TOOL_DEFINITIONS, type ToolEventDto } from "@shared/tools";
 import type { ArtifactStore } from "@server/storage/artifacts";
-import { executeTool, type ToolContext, type ToolOutcome } from "@server/tools";
+import {
+  executeTool,
+  validateToolArguments,
+  type ToolContext,
+  type ToolOutcome,
+} from "@server/tools";
+import { assertWellFormedToolHistory, type ToolHealth } from "@server/tools/metrics";
 import { listFilesWithExtension, readJson, writeJson } from "@server/storage/fsutil";
 
 export type GenerationStatus =
@@ -49,6 +55,7 @@ interface Generation {
   controller: AbortController;
   persisted: boolean;
   startedAt: string;
+  argumentRetries?: number;
 }
 
 const snapshotSchema = z.strictObject({
@@ -96,6 +103,7 @@ export interface GenerationManagerDeps {
     handlers: StreamHandlers,
   ) => Promise<{ finishReason: string; toolCalls: ToolCallRequest[] }>;
   runTool?: (name: string, arguments_: string, context: ToolContext) => Promise<ToolOutcome>;
+  health?: ToolHealth;
   artifacts: ArtifactStore;
   policy: SsrfPolicy;
   memories: (userId: string) => Promise<string[]>;
@@ -250,6 +258,7 @@ export class GenerationManager {
       };
 
       for (let round = 0; ; round += 1) {
+        assertWellFormedToolHistory(conversation);
         const result = await this.deps.streamChat(
           {
             provider,
@@ -289,6 +298,57 @@ export class GenerationManager {
             status: "running",
             summary: "",
           });
+
+          const validation = validateToolArguments(call.name, call.arguments);
+          if (!validation.ok) {
+            this.deps.health?.recordInvalid(providerId, modelId, validation.path);
+            this.deps.logger.warn(
+              { generationId: generation.id, tool: call.name, path: validation.path },
+              "tool arguments rejected",
+            );
+            const retries = (generation.argumentRetries ?? 0) + 1;
+            generation.argumentRetries = retries;
+            const error: ToolEventDto["error"] = {
+              code: "INVALID_ARGUMENTS",
+              path: validation.path,
+              message: validation.message,
+              raw: call.arguments,
+              ...(validation.schema === null ? {} : { schema: validation.schema }),
+            };
+            this.emit(generation, "tool", {
+              callId: call.id,
+              name: call.name,
+              status: "error",
+              summary: `${validation.path}: ${validation.message}`,
+              error,
+            });
+            if (retries > MAX_ARGUMENT_RETRIES) {
+              throw new ApiError(
+                "TOOL_ARGUMENTS_INVALID",
+                "The model sent invalid tool arguments twice, so the reply was stopped",
+                {
+                  tool: call.name,
+                  path: validation.path,
+                  raw: call.arguments,
+                  detail: `The model sent arguments that do not match ${call.name}, twice. The call was not run.`,
+                },
+              );
+            }
+            conversation.push({
+              role: "tool",
+              tool_call_id: call.id,
+              content: JSON.stringify({
+                error: "invalid_arguments",
+                path: validation.path,
+                message: validation.message,
+                schema: validation.schema,
+                instruction: "Call the tool again with arguments that match the schema exactly.",
+              }),
+            });
+            continue;
+          }
+
+          this.deps.health?.recordCall(providerId, modelId);
           const outcome = await this.runTool(call, generation, input, settings.timeZone);
           this.emit(generation, "tool", {
             callId: call.id,
@@ -297,6 +357,16 @@ export class GenerationManager {
             summary: outcome.summary,
             ...(outcome.artifactId === undefined ? {} : { artifactId: outcome.artifactId }),
             ...(outcome.suggestion === undefined ? {} : { suggestion: outcome.suggestion }),
+            ...(outcome.error === undefined
+              ? {}
+              : {
+                  error: {
+                    code: outcome.error.code,
+                    path: outcome.error.path,
+                    message: outcome.error.message,
+                    raw: call.arguments,
+                  },
+                }),
           });
           conversation.push({ role: "tool", tool_call_id: call.id, content: outcome.content });
         }
@@ -318,6 +388,7 @@ export class GenerationManager {
       this.emit(generation, "error", {
         code,
         message: error instanceof ApiError ? error.message : "The reply could not be generated",
+        ...(error instanceof ApiError ? (error.details ?? {}) : {}),
       });
       await this.finish(generation, status, providerId, modelId);
     }
@@ -345,7 +416,13 @@ export class GenerationManager {
         { generationId: generation.id, tool: call.name, error: message },
         "tool failed",
       );
-      return { ok: false, summary: message, content: JSON.stringify({ error: message }) };
+      return {
+        ok: false,
+        kind: "failed",
+        summary: message,
+        content: JSON.stringify({ error: message }),
+        error: { code: "TOOL_FAILED", path: "(tool)", message },
+      };
     }
   }
 

@@ -371,6 +371,7 @@ describe("tool loop", () => {
         seen.push(`${name}:${raw}:${context.chatId.length > 0 ? "chat" : "nochat"}`);
         return {
           ok: true,
+          kind: "ok",
           summary: "2+2 = 4",
           content: '{"result":4}',
           artifactId: "artifact-1",
@@ -431,10 +432,56 @@ describe("tool loop", () => {
     expect(received.some((event) => event.type === "tool")).toBe(false);
   });
 
+  it("returns the schema once, then stops instead of repairing the call", async () => {
+    const badCall: ToolCallRequest = {
+      id: "call_bad",
+      name: "calculator",
+      arguments: '{"expression":',
+    };
+    let toolRuns = 0;
+    manager = makeManager(manual.stream, {
+      tools: true,
+      runTool: async () => {
+        toolRuns += 1;
+        return { ok: true, kind: "ok", summary: "should not run", content: "{}" };
+      },
+    });
+    const started = await manager.start({ ...baseInput, chatId });
+    await manual.ready();
+    const events = readEvents(manager.subscribe(USER_ID, started.id, null), 999);
+
+    manual.finish([badCall]);
+    await waitFor(() => manual.rounds >= 2, 10_000);
+    await manual.ready(10_000);
+    const retryMessage = manual.prompts.find((message) => message.role === "tool");
+    expect(retryMessage?.content).toContain("invalid_arguments");
+    expect(retryMessage?.content).toContain("not valid JSON");
+
+    manual.finish([badCall]);
+    const received = await events;
+
+    expect(toolRuns).toBe(0);
+    expect(manual.rounds).toBe(2);
+    const rejection = received.find(
+      (event) => event.type === "tool" && event.data.status === "error",
+    );
+    expect(rejection?.data.summary).toContain("not valid JSON");
+    const failures = received.filter((event) => event.type === "error");
+    expect(failures).toHaveLength(1);
+    expect(failures[0]?.data.code).toBe("TOOL_ARGUMENTS_INVALID");
+    expect(failures[0]?.data.raw).toBe('{"expression":');
+    expect(failures[0]?.data.path).toBe("(root)");
+    const assistants = await assistantMessages();
+    expect(assistants).toHaveLength(1);
+    const [assistant] = assistants;
+    if (assistant?.type !== "assistant") throw new Error("missing assistant");
+    expect(assistant.status).toBe("failed");
+  });
+
   it("stops a model that keeps calling tools instead of looping forever", async () => {
     manager = makeManager(manual.stream, {
       tools: true,
-      runTool: async () => ({ ok: true, summary: "again", content: "{}" }),
+      runTool: async () => ({ ok: true, kind: "ok", summary: "again", content: "{}" }),
     });
     const started = await manager.start({ ...baseInput, chatId });
     const events = readEvents(manager.subscribe(USER_ID, started.id, null), 999);

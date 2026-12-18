@@ -14,6 +14,7 @@ import { ProjectStore } from "@server/storage/projects";
 import { UserStore } from "@server/storage/users";
 import { ensureDir, listFilesWithExtension, removeStaleTempFiles } from "@server/storage/fsutil";
 import { GenerationManager } from "@server/generations/manager";
+import { ToolHealth } from "@server/tools/metrics";
 import { ModelCatalog } from "@server/providers/models";
 import { defaultSettings, ProviderStore, SettingsStore } from "@server/providers/store";
 import type { SsrfPolicy } from "@server/providers/ssrf";
@@ -36,6 +37,7 @@ export class AppContext {
   readonly memories: MemoryStore;
   readonly attachments: AttachmentStore;
   readonly artifacts: ArtifactStore;
+  readonly toolHealth = new ToolHealth();
   readonly policy: SsrfPolicy;
   readonly registryLock = new KeyedLock();
 
@@ -78,6 +80,7 @@ export class AppContext {
       settings: this.settings,
       policy: this.policy,
       artifacts: this.artifacts,
+      health: this.toolHealth,
       memories: (userId: string) => this.memories.texts(userId),
     });
   }

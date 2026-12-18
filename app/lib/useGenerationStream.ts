@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { ToolEventDto } from "@shared/tools";
 import { api, ApiClientError } from "~/lib/api";
 import { EMPTY_STREAM, reduceStream, type StreamState } from "~/lib/streamReducer";
 
@@ -73,6 +74,9 @@ export function useGenerationStream(chatId: string, options: UseStreamOptions = 
               summary: typeof data.summary === "string" ? data.summary : "",
               ...(typeof data.artifactId === "string" ? { artifactId: data.artifactId } : {}),
               ...(typeof data.suggestion === "string" ? { suggestion: data.suggestion } : {}),
+              ...(typeof data.error === "object" && data.error !== null
+                ? { error: data.error as ToolEventDto["error"] }
+                : {}),
             },
           }),
         );

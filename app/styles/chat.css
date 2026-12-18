@@ -596,3 +596,25 @@
   font-size: var(--text-sm);
   color: var(--muted);
 }
+
+.tool-chip__error-details {
+  margin-top: var(--space-2);
+}
+
+.tool-chip__error-details summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+.tool-chip__raw {
+  margin: var(--space-2) 0 0;
+  padding: var(--space-2);
+  border-radius: var(--radius-xs);
+  background: var(--sunk);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

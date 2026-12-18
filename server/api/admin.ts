@@ -285,6 +285,15 @@ export function createAdminRoutes(ctx: AppContext): RouteDef[] {
     },
     {
       method: "GET",
+      path: "/api/admin/tool-health",
+      auth: "admin",
+      handler: async (state) => {
+        requireAdmin(state);
+        return jsonResponse({ models: ctx.toolHealth.rows() });
+      },
+    },
+    {
+      method: "GET",
       path: "/api/admin/settings",
       auth: "admin",
       handler: async (state) => {
