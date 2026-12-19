@@ -24,7 +24,7 @@ Severity is about user harm, not effort. "Trigger" is the condition that forces 
 
 ## Remaining items
 
-TD-02 (no Chromium in this container), TD-03 (router pin), TD-09 (in-process rate limits), TD-10
+TD-03 (router pin), TD-09 (in-process rate limits), TD-10
 (session lookup per request), TD-12 (five hardcoded colours), TD-13 (no i18n), TD-14 (`chat-meta.json`
 drift) and TD-15 (model discovery cache) are open by decision, each with a trigger above. Nothing
 else known is missing: every item in the build order has code, tests and a matching document.

@@ -471,6 +471,7 @@ describe("tool loop", () => {
     expect(failures[0]?.data.code).toBe("TOOL_ARGUMENTS_INVALID");
     expect(failures[0]?.data.raw).toBe('{"expression":');
     expect(failures[0]?.data.path).toBe("(root)");
+    await waitFor(async () => (await assistantMessages()).length === 1, 10_000);
     const assistants = await assistantMessages();
     expect(assistants).toHaveLength(1);
     const [assistant] = assistants;

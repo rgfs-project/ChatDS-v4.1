@@ -31,7 +31,7 @@ document and tests:
 
 ## What is deliberately not claimed
 
-- The browser suite (Playwright, axe) is written and wired into CI but has never run here: Chromium
-  needs system libraries that require root to install. TD-02.
+- The browser suite runs in CI only: Chromium needs system libraries this container cannot install, so
+  no browser result is claimed from here. The CI `browser` job passes (13 tests, axe, both themes).
 - React Router is 7.18.8, not 8.x, because that is the framework-mode API this code was written and
   tested against. It was raised from 7.9.3 to clear high-severity advisories. TD-03.

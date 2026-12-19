@@ -48,8 +48,8 @@ data directory, every conversation a readable Markdown file. It speaks any OpenA
 
 These are gaps, not hidden features. See [docs/tech-debt.md](docs/tech-debt.md).
 
-- Browser E2E and axe run in CI, but could not be executed in the container this was written in
-  (Chromium needs system libraries that require root to install). Every other check runs here.
+- Browser E2E and axe run in CI only, because Chromium needs system libraries this container cannot
+  install. The CI `browser` job passes; no browser result is claimed from the development container.
 - React Router is 7.18.8, the latest 7.x, rather than the 8.x the brief named. 7.9.3 failed
   `npm audit` on high-severity advisories, so it was raised; the 8.x step is still tracked (TD-03).
 

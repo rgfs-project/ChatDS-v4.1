@@ -1,6 +1,6 @@
 # Test plan
 
-**Current state: 152 tests in 18 files, all passing in about 4 seconds** against temporary data
+**Current state: 165 tests in 19 files, all passing in about 4 seconds** against temporary data
 directories. No network, no model server, no database.
 
 | Level                  | Tool                                 | Covers                                                                                                                                                                                                                  | Runs           |
