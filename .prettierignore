@@ -1,0 +1,12 @@
+node_modules
+build
+data
+data-demo
+dist
+coverage
+test-results
+playwright-report
+package-lock.json
+.Phases
+LICENSE
+*.png

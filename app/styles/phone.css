@@ -1,0 +1,127 @@
+@media (max-width: 56rem) {
+  :root {
+    --sidebar-width: 17.5rem;
+    --column-width: 100%;
+  }
+
+  .main {
+    border-left: 0;
+    border-top-left-radius: 0;
+  }
+
+  .thread__inner {
+    padding: var(--space-5) var(--space-4) var(--space-2);
+    gap: var(--space-5);
+  }
+
+  .composer-area {
+    padding: var(--space-2) var(--space-3) var(--space-3);
+  }
+
+  .composer__textarea {
+    font-size: 1rem;
+  }
+
+  .page {
+    padding: var(--space-4) var(--space-4) var(--space-8);
+  }
+}
+
+@media (max-width: 48rem) {
+  .shell {
+    grid-template-rows: var(--topbar-height) minmax(0, 1fr);
+  }
+
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sidebar {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: min(19rem, 84vw);
+    z-index: calc(var(--z-drawer) + 1);
+    padding-top: var(--space-3);
+    background: var(--shell);
+    border-right: 1px solid var(--hairline);
+    transform: translateX(-102%);
+    transition: transform var(--duration-base) var(--ease-out);
+    box-shadow: var(--shadow-pop);
+  }
+
+  .sidebar[data-open="true"] {
+    transform: translateX(0);
+  }
+
+  .sidebar-toggle {
+    display: inline-flex;
+  }
+
+  .topbar {
+    padding-left: var(--space-2);
+  }
+
+  .topbar__title {
+    max-width: 55%;
+  }
+
+  .nav-row {
+    min-height: var(--touch-target);
+  }
+
+  .recents__link {
+    padding-top: var(--space-3);
+    padding-bottom: var(--space-3);
+  }
+
+  .recents__menu-button,
+  .turn__action,
+  .icon-button {
+    min-width: 2.25rem;
+    min-height: 2.25rem;
+  }
+
+  .dialog {
+    top: auto;
+    bottom: 0;
+    left: 0;
+    transform: none;
+    width: 100%;
+    max-height: 88dvh;
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+    animation: sheet-in var(--duration-base) var(--ease-out);
+  }
+
+  @keyframes sheet-in {
+    from {
+      transform: translateY(12px);
+      opacity: 0;
+    }
+  }
+
+  .palette {
+    top: var(--space-4);
+    width: calc(100vw - var(--space-4));
+  }
+
+  .turn--user .turn__body {
+    font-size: 1rem;
+  }
+}
+
+@media (hover: none) {
+  .turn__actions {
+    opacity: 1;
+  }
+}
+
+.tool-chip__button {
+  min-height: var(--touch-target);
+}
+
+.tool-chip__suggestion .turn__action {
+  min-height: var(--touch-target);
+}

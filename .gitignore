@@ -1,0 +1,17 @@
+node_modules/
+build/
+.cache/
+.react-router/
+data/
+.env
+*.local
+test-results/
+playwright-report/
+coverage/
+*.log
+.DS_Store
+data-demo/
+.e2e-data/
+tests/e2e/.auth/
+test-results/
+playwright-report/
